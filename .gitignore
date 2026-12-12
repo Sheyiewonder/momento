@@ -1,0 +1,12 @@
+# Environment variables (root and all subfolders)
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Dependencies & build output
+node_modules/
+**/node_modules/
+.next/
+dist/
+build/
