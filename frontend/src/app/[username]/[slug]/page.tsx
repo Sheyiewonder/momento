@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, Suspense } from "react";
 import { useParams } from "next/navigation";
 import {
   ArrowRight,
@@ -125,7 +125,7 @@ function WishGallery({ photos }: { photos: string[] }) {
   );
 }
 
-export default function PublicWishesPage() {
+function PublicWishesContent() {
   const params = useParams<{ username: string; slug: string }>();
   const username = params.username;
   const slug = params.slug;
@@ -564,5 +564,24 @@ export default function PublicWishesPage() {
         </p>
       </footer>
     </main>
+  );
+}
+
+export default function PublicWishesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-white">
+          <div className="text-center">
+            <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[#D9DDE1] border-t-[#343A40]" />
+            <p className="mt-4 text-sm text-[#737B84]">
+              Preparing your celebration...
+            </p>
+          </div>
+        </div>
+      }
+    >
+      <PublicWishesContent />
+    </Suspense>
   );
 }
