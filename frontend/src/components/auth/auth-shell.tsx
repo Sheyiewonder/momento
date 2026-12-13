@@ -72,7 +72,7 @@ export default function AuthShell({
           </div>
 
           <footer className="flex flex-col items-center justify-between gap-2 border-t border-border py-5 text-[11px] text-slate sm:flex-row">
-            <span>© {new Date().getFullYear()} Momento. All rights reserved.</span>
+            <span>© 2026 Momento. All rights reserved.</span>
             <span>Every moment deserves to be remembered.</span>
           </footer>
         </section>
