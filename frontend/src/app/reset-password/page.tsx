@@ -86,10 +86,8 @@ function ResetPasswordContent() {
       setConfirmPassword("");
     } catch (err) {
       setError(
-        getApiError(
-          err,
+        getApiError(err) ||
           "We couldn't reset your password. Your link may have expired. Please request a new one."
-        )
       );
     } finally {
       setLoading(false);

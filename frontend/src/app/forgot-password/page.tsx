@@ -41,10 +41,8 @@ export default function ForgotPasswordPage() {
       setSubmitted(true);
     } catch (err) {
       setError(
-        getApiError(
-          err,
+        getApiError(err) ||
           "We couldn't process your request. Please try again."
-        )
       );
     } finally {
       setLoading(false);
