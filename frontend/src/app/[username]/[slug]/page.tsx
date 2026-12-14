@@ -340,7 +340,7 @@ function PublicWishesContent() {
           <a href="/" className="font-display text-3xl font-semibold tracking-tight">
             momento<span className="text-sterling">.</span>
           </a>
-          <div className="flex items-center gap-4 sm:gap-6">
+          
           <span className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate sm:text-xs">
             <Sparkles size={14} />
             A moment worth celebrating
@@ -353,7 +353,6 @@ function PublicWishesContent() {
               Send a wish
               <ArrowRight size={15} />
             </a>
-            </div>
         </div>
       </header>
 
