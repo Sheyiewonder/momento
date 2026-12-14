@@ -161,7 +161,7 @@ function CelebrationGallery({
         {renderPhoto(
           photos[0],
           "Celebration",
-          "max-h-[600px]"
+          "h-[min(600px,75vh)]"
         )}
         {downloadError && (
           <p className="mt-3 text-center text-xs text-red-600">
