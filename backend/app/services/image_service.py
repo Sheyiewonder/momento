@@ -106,3 +106,24 @@ async def upload_images(
     finally:
         for file in files:
             await file.close()
+
+async def delete_image(public_id: str) -> bool:
+    if not public_id:
+        return False
+
+    configure_cloudinary()
+
+    try:
+        result = await asyncio.to_thread(
+            cloudinary.uploader.destroy,
+            public_id,
+            resource_type="image",
+        )
+
+        return result.get("result") in {"ok", "not found"}
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Unable to delete the image from cloud storage.",
+        ) from exc

@@ -18,7 +18,7 @@ from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
 from app.models.occasion import Occasion, OccasionPhoto
-from app.services.image_service import upload_images
+from app.services.image_service import upload_images, delete_image
 
 
 router = APIRouter(prefix="/occasions", tags=["Occasions"])
@@ -30,6 +30,11 @@ class OccasionCreate(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     event_date: date | None = None
 
+class OccasionUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=2, max_length=120)
+    occasion_type: str | None = Field(default=None, min_length=2, max_length=40)
+    description: str | None = Field(default=None, max_length=2000)
+    event_date: date | None = None
 
 def make_slug(value: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
@@ -131,6 +136,78 @@ async def list_my_occasions(
     }
 
 
+@router.patch("/{occasion_id}")
+async def update_occasion(
+    occasion_id: uuid.UUID,
+    payload: OccasionUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    occasion = await db.scalar(
+        select(Occasion)
+        .options(
+            selectinload(Occasion.photos),
+            selectinload(Occasion.wishes),
+            selectinload(Occasion.user),
+        )
+        .where(
+            Occasion.id == occasion_id,
+            Occasion.user_id == user.id,
+        )
+    )
+
+    if not occasion:
+        raise HTTPException(404, "Occasion not found.")
+
+    updates = payload.model_dump(exclude_unset=True)
+
+    if not updates:
+        raise HTTPException(400, "No changes were provided.")
+
+    if "title" in updates:
+        if updates["title"] is None or not updates["title"].strip():
+            raise HTTPException(400, "Occasion title cannot be empty.")
+
+        occasion.title = updates["title"].strip()
+
+    if "occasion_type" in updates:
+        if not updates["occasion_type"] or not updates["occasion_type"].strip():
+            raise HTTPException(400, "Occasion type cannot be empty.")
+
+        occasion.occasion_type = updates["occasion_type"].strip().lower()
+
+    if "description" in updates:
+        occasion.description = (
+            updates["description"].strip()
+            if updates["description"]
+            else None
+        )
+
+    if "event_date" in updates:
+        occasion.event_date = updates["event_date"]
+
+    await db.commit()
+
+    result = await db.execute(
+        select(Occasion)
+        .options(
+            selectinload(Occasion.photos),
+            selectinload(Occasion.wishes),
+            selectinload(Occasion.user),
+        )
+        .where(
+            Occasion.id == occasion_id,
+            Occasion.user_id == user.id,
+        )
+    )
+
+    updated_occasion = result.scalar_one()
+    return {
+        "message": "Celebration updated successfully.",
+        "occasion": occasion_data(updated_occasion),
+    }    
+
+
 @router.post("/{occasion_id}/photos", status_code=201)
 async def add_occasion_photos(
     occasion_id: uuid.UUID,
@@ -178,6 +255,51 @@ async def add_occasion_photos(
         "photos": uploaded,
     }
 
+@router.delete("/{occasion_id}/photos/{photo_id}")
+async def delete_occasion_photo(
+    occasion_id: uuid.UUID,
+    photo_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    occasion = await db.scalar(
+        select(Occasion)
+        .where(
+            Occasion.id == occasion_id,
+            Occasion.user_id == user.id,
+        )
+    )
+
+    if not occasion:
+        raise HTTPException(
+            status_code=404,
+            detail="Occasion not found.",
+        )
+
+    photo = await db.scalar(
+        select(OccasionPhoto)
+        .where(
+            OccasionPhoto.id == photo_id,
+            OccasionPhoto.occasion_id == occasion_id,
+        )
+    )
+
+    if not photo:
+        raise HTTPException(
+            status_code=404,
+            detail="Celebration photo not found.",
+        )
+
+    # Delete from Cloudinary first.
+    await delete_image(photo.public_id)
+
+    # Only delete the database record after Cloudinary confirms deletion.
+    await db.delete(photo)
+    await db.commit()
+
+    return {
+        "message": "Celebration photo deleted successfully."
+    }
 
 @router.delete("/{occasion_id}")
 async def delete_occasion(

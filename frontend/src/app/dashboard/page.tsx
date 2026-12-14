@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -15,6 +14,7 @@ import {
   LoaderCircle,
   LogOut,
   MessageCircle,
+  Pencil,
   Plus,
   Sparkles,
   Trash2,
@@ -32,6 +32,11 @@ type Occasion = {
   share_url: string;
   wish_count: number;
   photos: string[];
+};
+
+type OccasionPhoto = {
+  id: string;
+  image_url: string;
 };
 
 type Wish = {
@@ -145,6 +150,20 @@ export default function DashboardPage() {
   const [copied, setCopied] = useState("");
   const [deleting, setDeleting] = useState("");
 
+  const [editingOccasion, setEditingOccasion] = useState<Occasion | null>(null);
+  const [editLoading, setEditLoading] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [editTitle, setEditTitle] = useState("");
+  const [editOccasionType, setEditOccasionType] = useState("Birthday");
+  const [editDescription, setEditDescription] = useState("");
+  const [editEventDate, setEditEventDate] = useState("");
+
+  const [existingPhotos, setExistingPhotos] = useState<OccasionPhoto[]>([]);
+  const [removedPhotoIds, setRemovedPhotoIds] = useState<string[]>([]);
+  const [newEditPhotos, setNewEditPhotos] = useState<File[]>([]);
+  const [editPhotoPreviews, setEditPhotoPreviews] = useState<string[]>([]);
+
   const [title, setTitle] = useState("");
   const [occasionType, setOccasionType] = useState("Birthday");
   const [description, setDescription] = useState("");
@@ -163,6 +182,18 @@ export default function DashboardPage() {
       previewUrls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, [photos]);
+
+  useEffect(() => {
+    const previewUrls = newEditPhotos.map((photo) =>
+      URL.createObjectURL(photo)
+    );
+
+    setEditPhotoPreviews(previewUrls);
+
+    return () => {
+      previewUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [newEditPhotos]);
 
   const loadDashboard = useCallback(async () => {
     const token = sessionStorage.getItem("momento_access_token");
@@ -224,6 +255,164 @@ export default function DashboardPage() {
 
     setError("");
     setPhotos(selected);
+  };
+
+  const openEditOccasion = async (occasion: Occasion) => {
+    const token = sessionStorage.getItem("momento_access_token");
+
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+
+    try {
+      setEditingOccasion(occasion);
+      setEditLoading(true);
+      setError("");
+
+      const response = await api.get("/occasions/mine", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const occasions = response.data;
+      const fullOccasion = occasions.find(
+        (item: any) => item.id === occasion.id
+      );
+
+      if (!fullOccasion) {
+        throw new Error("Unable to find this celebration.");
+      }
+
+      setEditTitle(fullOccasion.title);
+      setEditOccasionType(
+        fullOccasion.occasion_type.charAt(0).toUpperCase() +
+          fullOccasion.occasion_type.slice(1)
+      );
+      setEditDescription(fullOccasion.description || "");
+      setEditEventDate(fullOccasion.event_date || "");
+
+      setExistingPhotos(fullOccasion.photos || []);
+      setRemovedPhotoIds([]);
+      setNewEditPhotos([]);
+    } catch (err) {
+      setEditingOccasion(null);
+      setError(getApiError(err));
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
+  const handleEditPhotos = (files: FileList | null) => {
+    if (!files) return;
+
+    const selected = Array.from(files);
+    const remainingExisting = existingPhotos.length - removedPhotoIds.length;
+
+    if (remainingExisting + newEditPhotos.length + selected.length > 7) {
+      setError("A celebration can have a maximum of 7 photos.");
+      return;
+    }
+
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+    ];
+
+    if (selected.some((file) => !allowedTypes.includes(file.type))) {
+      setError("Only JPEG, PNG and WebP images are allowed.");
+      return;
+    }
+
+    if (selected.some((file) => file.size > 8 * 1024 * 1024)) {
+      setError("Each photo must be 8 MB or smaller.");
+      return;
+    }
+
+    setError("");
+    setNewEditPhotos((current) => [...current, ...selected]);
+  };
+
+  const closeEditModal = () => {
+    if (savingEdit) return;
+
+    setEditingOccasion(null);
+    setExistingPhotos([]);
+    setRemovedPhotoIds([]);
+    setNewEditPhotos([]);
+    setError("");
+  };
+
+  const saveOccasionChanges = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+
+    if (!editingOccasion) return;
+
+    const token = sessionStorage.getItem("momento_access_token");
+
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+
+    try {
+      setSavingEdit(true);
+      setError("");
+
+      const headers = {
+        Authorization: `Bearer ${token}`,
+      };
+
+      // Update the existing celebration.
+      await api.patch(
+        `/occasions/${editingOccasion.id}`,
+        {
+          title: editTitle,
+          occasion_type: editOccasionType,
+          description: editDescription || null,
+          event_date: editEventDate || null,
+        },
+        { headers }
+      );
+
+      // Remove existing celebration photos selected for deletion.
+      for (const photoId of removedPhotoIds) {
+        await api.delete(
+          `/occasions/${editingOccasion.id}/photos/${photoId}`,
+          { headers }
+        );
+      }
+
+      // Upload newly selected celebration photos.
+      if (newEditPhotos.length > 0) {
+        const formData = new FormData();
+
+        newEditPhotos.forEach((photo) => {
+          formData.append("files", photo);
+        });
+
+        await api.post(
+          `/occasions/${editingOccasion.id}/photos`,
+          formData,
+          { headers }
+        );
+      }
+
+      setEditingOccasion(null);
+      setExistingPhotos([]);
+      setRemovedPhotoIds([]);
+      setNewEditPhotos([]);
+
+      await loadDashboard();
+    } catch (err) {
+      setError(getApiError(err));
+    } finally {
+      setSavingEdit(false);
+    }
   };
 
   const createOccasion = async (
@@ -479,18 +668,30 @@ export default function DashboardPage() {
                           {formatDate(occasion.event_date)}
                         </p>
                       </div>
-                      <button
-                        onClick={() => deleteOccasion(occasion.id)}
-                        disabled={deleting === occasion.id}
-                        className="rounded-lg p-2 text-slate transition hover:bg-red-50 hover:text-red-600"
-                        aria-label="Delete occasion"
-                      >
-                        {deleting === occasion.id ? (
-                          <LoaderCircle size={17} className="animate-spin" />
-                        ) : (
-                          <Trash2 size={17} />
-                        )}
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          onClick={() => openEditOccasion(occasion)}
+                          className="rounded-lg p-2 text-slate transition hover:bg-platinum hover:text-charcoal"
+                          aria-label="Edit occasion"
+                          title="Edit celebration"
+                        >
+                          <Pencil size={17} />
+                        </button>
+
+                        <button
+                          onClick={() => deleteOccasion(occasion.id)}
+                          disabled={deleting === occasion.id}
+                          className="rounded-lg p-2 text-slate transition hover:bg-red-50 hover:text-red-600"
+                          aria-label="Delete occasion"
+                          title="Delete celebration"
+                        >
+                          {deleting === occasion.id ? (
+                            <LoaderCircle size={17} className="animate-spin" />
+                          ) : (
+                            <Trash2 size={17} />
+                          )}
+                        </button>
+                      </div>
                     </div>
 
                     <div className="mt-5 flex items-center justify-between border-t border-[#EEF0F1] pt-4">
@@ -584,6 +785,250 @@ export default function DashboardPage() {
           )}
         </section>
       </div>
+
+
+      {editingOccasion && (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-charcoal/50 p-0 backdrop-blur-sm sm:items-center sm:p-5">
+          <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl sm:p-8">
+            <div className="mb-7 flex items-start justify-between">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate">
+                  Refine your memory
+                </p>
+                <h2 className="mt-2 font-display text-3xl">
+                  Edit celebration
+                </h2>
+                <p className="mt-2 text-sm text-slate">
+                  Update your celebration details and manage its photos.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={closeEditModal}
+                disabled={savingEdit}
+                className="rounded-full p-2 hover:bg-platinum disabled:opacity-50"
+                aria-label="Close"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {editLoading ? (
+              <div className="flex items-center justify-center gap-3 py-16 text-sm text-slate">
+                <LoaderCircle size={20} className="animate-spin" />
+                Loading celebration details...
+              </div>
+            ) : (
+              <form onSubmit={saveOccasionChanges} className="space-y-5">
+                {error && (
+                  <div className="flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    <p>{error}</p>
+                    <button
+                      type="button"
+                      onClick={() => setError("")}
+                      aria-label="Dismiss error"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                )}
+
+                <div>
+                  <label className="mb-2 block text-xs font-semibold">
+                    Occasion title
+                  </label>
+                  <input
+                    required
+                    minLength={2}
+                    maxLength={120}
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    className="h-12 w-full rounded-xl border border-[#DDE0E3] px-4 text-sm outline-none transition focus:border-graphite"
+                    placeholder="e.g. My Birthday Celebration"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-2 block text-xs font-semibold">
+                      Occasion type
+                    </label>
+                    <select
+                      value={editOccasionType}
+                      onChange={(e) => setEditOccasionType(e.target.value)}
+                      className="h-12 w-full rounded-xl border border-[#DDE0E3] bg-white px-3 text-sm outline-none focus:border-graphite"
+                    >
+                      {occasionTypes.map((type) => (
+                        <option key={type} value={type}>
+                          {type}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-xs font-semibold">
+                      Date (optional)
+                    </label>
+                    <input
+                      type="date"
+                      value={editEventDate}
+                      onChange={(e) => setEditEventDate(e.target.value)}
+                      className="h-12 w-full rounded-xl border border-[#DDE0E3] px-3 text-sm outline-none focus:border-graphite"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-xs font-semibold">
+                    A short description (optional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    maxLength={2000}
+                    value={editDescription}
+                    onChange={(e) => setEditDescription(e.target.value)}
+                    placeholder="Share a little about this special moment..."
+                    className="w-full resize-none rounded-xl border border-[#DDE0E3] p-4 text-sm outline-none focus:border-graphite"
+                  />
+                </div>
+
+                <div>
+                  <div className="mb-3 flex items-center justify-between">
+                    <label className="text-xs font-semibold">
+                      Celebration photos
+                    </label>
+                    <span className="text-[11px] text-slate">
+                      {existingPhotos.length -
+                        removedPhotoIds.length +
+                        newEditPhotos.length}/7 photos
+                    </span>
+                  </div>
+
+                  {(existingPhotos.length > 0 || newEditPhotos.length > 0) && (
+                    <div className="mb-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                      {existingPhotos.map((photo) => {
+                        const removed = removedPhotoIds.includes(photo.id);
+
+                        if (removed) return null;
+
+                        return (
+                          <div key={photo.id} className="relative">
+                            <img
+                              src={photo.image_url}
+                              alt="Celebration photo"
+                              className="aspect-square w-full rounded-xl object-cover"
+                            />
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRemovedPhotoIds((current) => [
+                                  ...current,
+                                  photo.id,
+                                ])
+                              }
+                              className="absolute right-1 top-1 rounded-full bg-charcoal/80 p-1.5 text-white transition hover:bg-red-600"
+                              aria-label="Remove existing photo"
+                            >
+                              <X size={13} />
+                            </button>
+                          </div>
+                        );
+                      })}
+
+                      {editPhotoPreviews.map((preview, index) => (
+                        <div
+                          key={`${newEditPhotos[index]?.name}-${index}`}
+                          className="relative"
+                        >
+                          <img
+                            src={preview}
+                            alt="New celebration photo"
+                            className="aspect-square w-full rounded-xl object-cover"
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setNewEditPhotos((current) =>
+                                current.filter((_, i) => i !== index)
+                              )
+                            }
+                            className="absolute right-1 top-1 rounded-full bg-charcoal/80 p-1.5 text-white transition hover:bg-red-600"
+                            aria-label="Remove selected photo"
+                          >
+                            <X size={13} />
+                          </button>
+
+                          <span className="absolute bottom-1 left-1 rounded bg-white/90 px-1.5 py-0.5 text-[9px] font-semibold text-graphite">
+                            NEW
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {existingPhotos.length -
+                    removedPhotoIds.length +
+                    newEditPhotos.length < 7 && (
+                    <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[#C9CDD1] bg-[#FAFAFA] px-4 py-7 text-center transition hover:bg-platinum">
+                      <ImagePlus size={24} className="mb-2 text-slate" />
+                      <span className="text-sm font-semibold">
+                        Add more photos
+                      </span>
+                      <span className="mt-1 text-xs text-slate">
+                        JPEG, PNG or WebP · Maximum 7 total · 8 MB each
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        multiple
+                        className="hidden"
+                        onChange={(e) => {
+                          handleEditPhotos(e.target.files);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-3 border-t border-[#EEF0F1] pt-5 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={closeEditModal}
+                    disabled={savingEdit}
+                    className="h-12 flex-1 rounded-xl border border-[#DDE0E3] text-sm font-semibold transition hover:bg-platinum disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={savingEdit || !editTitle.trim()}
+                    className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-charcoal text-sm font-semibold text-white transition hover:bg-graphite disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {savingEdit ? (
+                      <>
+                        <LoaderCircle size={17} className="animate-spin" />
+                        Saving changes...
+                      </>
+                    ) : (
+                      <>
+                        Save changes
+                        <Check size={17} />
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
 
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-charcoal/50 p-0 backdrop-blur-sm sm:items-center sm:p-5">
