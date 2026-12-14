@@ -305,13 +305,20 @@ export default function DashboardPage() {
   };
 
   const handleEditPhotos = (files: FileList | null) => {
-    if (!files) return;
+    if (!files || files.length === 0) return;
 
     const selected = Array.from(files);
-    const remainingExisting = existingPhotos.length - removedPhotoIds.length;
 
-    if (remainingExisting + newEditPhotos.length + selected.length > 7) {
-      setError("A celebration can have a maximum of 7 photos.");
+    // Count existing photos that will remain, plus newly selected photos.
+    const remainingExisting =
+      existingPhotos.length - removedPhotoIds.length;
+
+    const currentTotal = remainingExisting + newEditPhotos.length;
+
+    if (currentTotal + selected.length > 7) {
+      setError(
+        `You can only have 7 photos. You currently have ${currentTotal} photos.`
+      );
       return;
     }
 
