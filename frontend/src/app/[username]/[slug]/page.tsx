@@ -83,8 +83,12 @@ function CelebrationGallery({
         { responseType: "blob" }
       );
 
+      const rawContentType = response.headers["content-type"];
+
       const contentType =
-        response.headers["content-type"] || "application/octet-stream";
+        typeof rawContentType === "string"
+          ? rawContentType
+          : "application/octet-stream";
 
       const extension = contentType.includes("png")
         ? "png"
