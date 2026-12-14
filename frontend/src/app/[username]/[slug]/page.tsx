@@ -346,13 +346,6 @@ function PublicWishesContent() {
             A moment worth celebrating
           </span>
 
-           <a
-              href="#send-wish"
-              className="inline-flex items-center gap-2 rounded-full bg-charcoal px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-graphite sm:px-5 sm:text-sm"
-            >
-              Send a wish
-              <ArrowRight size={15} />
-            </a>
         </div>
       </header>
 
@@ -384,6 +377,14 @@ function PublicWishesContent() {
               {occasion.description}
             </p>
           )}
+
+           <a
+              href="#send-wish"
+              className="inline-flex items-center gap-2 rounded-full bg-charcoal px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-graphite sm:px-5 sm:text-sm"
+            >
+              Send a wish
+              <ArrowRight size={15} />
+            </a>
 
           <div className="mx-auto mt-9 flex items-center justify-center gap-2 text-xs text-slate">
             <span className="h-px w-8 bg-silver" />
