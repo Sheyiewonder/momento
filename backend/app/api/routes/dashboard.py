@@ -39,11 +39,11 @@ async def dashboard_summary(
     from app.models.occasion import OccasionPhoto
     from app.models.wish import WishPhoto
 
-    occasion_photo_count = await db.scalar(
-        select(func.count(OccasionPhoto.id))
-        .join(Occasion, OccasionPhoto.occasion_id == Occasion.id)
-        .where(Occasion.user_id == user.id)
-    )
+    # occasion_photo_count = await db.scalar(
+    #     select(func.count(OccasionPhoto.id))
+    #     .join(Occasion, OccasionPhoto.occasion_id == Occasion.id)
+    #     .where(Occasion.user_id == user.id)
+    # )
 
     wish_photo_count = await db.scalar(
         select(func.count(WishPhoto.id))
@@ -115,10 +115,7 @@ async def dashboard_summary(
         "stats": {
             "occasion_count": occasion_count or 0,
             "wish_count": wish_count or 0,
-            "photo_count": (
-                (occasion_photo_count or 0)
-                + (wish_photo_count or 0)
-            ),
+            "photo_count": wish_photo_count or 0,
         },
         "occasions": occasions,
         "recent_wishes": recent_wishes,
