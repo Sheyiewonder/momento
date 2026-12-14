@@ -45,8 +45,13 @@ def public_occasion_data(occasion: Occasion, owner: User) -> dict:
             "display_name": owner.username.replace("_", " ").title(),
         },
         "photos": [
-            photo.image_url for photo in occasion.photos
+            {
+                "id": photo.id,
+                "image_url": photo.image_url,
+            }
+            for photo in occasion.photos
         ],
+        "allow_photo_download": occasion.allow_photo_download,
     }
 
 

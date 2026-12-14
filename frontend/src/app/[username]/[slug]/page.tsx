@@ -11,6 +11,7 @@ import {
   Send,
   Sparkles,
   X,
+  Download,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -33,7 +34,11 @@ type PublicOccasion = {
     username: string;
     display_name: string;
   };
-  photos: string[];
+  photos: {
+    id: string;
+    image_url: string;
+  }[];
+  allow_photo_download: boolean;
 };
 
 function formatDate(value: string | null) {
@@ -46,53 +51,158 @@ function formatDate(value: string | null) {
   }).format(new Date(value));
 }
 
-function CelebrationGallery({ photos }: { photos: string[] }) {
+
+type CelebrationPhoto = {
+  id: string;
+  image_url: string;
+};
+
+function CelebrationGallery({
+  photos,
+  allowPhotoDownload,
+  username,
+  slug,
+}: {
+  photos: CelebrationPhoto[];
+  allowPhotoDownload: boolean;
+  username: string;
+  slug: string;
+}) {
+  const [downloadingPhotoId, setDownloadingPhotoId] = useState<string | null>(
+    null
+  );
+  const [downloadError, setDownloadError] = useState("");
+
+  const handleDownload = async (photo: CelebrationPhoto) => {
+    try {
+      setDownloadingPhotoId(photo.id);
+      setDownloadError("");
+
+      const response = await api.get(
+        `/public/${encodeURIComponent(username)}/${encodeURIComponent(slug)}/photos/${photo.id}/download`,
+        { responseType: "blob" }
+      );
+
+      const contentType =
+        response.headers["content-type"] || "application/octet-stream";
+
+      const extension = contentType.includes("png")
+        ? "png"
+        : contentType.includes("webp")
+          ? "webp"
+          : contentType.includes("jpeg")
+            ? "jpg"
+            : "jpg";
+
+      const blob = new Blob([response.data], { type: contentType });
+      const url = window.URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `momento-celebration-${photo.id}.${extension}`;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Photo download failed:", error);
+      setDownloadError("Unable to download this photo. Please try again.");
+    } finally {
+      setDownloadingPhotoId(null);
+    }
+  };
+
   if (!photos.length) return null;
+
+  const renderPhoto = (
+    photo: CelebrationPhoto,
+    alt: string,
+    className: string
+  ) => (
+    <div
+      key={photo.id}
+      className={`group relative overflow-hidden ${className}`}
+    >
+      <img
+        src={photo.image_url}
+        alt={alt}
+        draggable={false}
+        className="h-full w-full object-cover"
+      />
+
+      {allowPhotoDownload && (
+        <button
+          type="button"
+          onClick={() => handleDownload(photo)}
+          disabled={downloadingPhotoId === photo.id}
+          aria-label="Download celebration photo"
+          title="Download photo"
+          className="absolute bottom-3 right-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-gray-800 shadow-md transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {downloadingPhotoId === photo.id ? (
+            <LoaderCircle size={18} className="animate-spin" />
+          ) : (
+            <Download size={18} />
+          )}
+        </button>
+      )}
+    </div>
+  );
 
   if (photos.length === 1) {
     return (
       <div className="mx-auto max-w-4xl overflow-hidden rounded-3xl">
-        <img
-          src={photos[0]}
-          alt="Celebration"
-          className="max-h-[600px] w-full object-cover"
-        />
+        {renderPhoto(
+          photos[0],
+          "Celebration",
+          "max-h-[600px]"
+        )}
+        {downloadError && (
+          <p className="mt-3 text-center text-xs text-red-600">
+            {downloadError}
+          </p>
+        )}
       </div>
     );
   }
 
   return (
-    <div className="mx-auto grid max-w-5xl grid-cols-2 gap-2 overflow-hidden rounded-3xl sm:gap-3">
-      <div className="row-span-2 overflow-hidden">
-        <img
-          src={photos[0]}
-          alt="Celebration"
-          className="h-full min-h-[230px] w-full object-cover sm:min-h-[420px]"
-        />
+    <div className="mx-auto max-w-5xl">
+      <div className="grid grid-cols-2 gap-2 overflow-hidden rounded-3xl sm:gap-3">
+        {renderPhoto(
+          photos[0],
+          "Celebration",
+          "row-span-2 min-h-[230px] sm:min-h-[420px]"
+        )}
+
+        {photos.slice(1, 3).map((photo, index) =>
+          renderPhoto(
+            photo,
+            `Celebration photo ${index + 2}`,
+            "min-h-[110px] sm:min-h-[205px]"
+          )
+        )}
+
+        {photos.slice(3, 7).map((photo, index) =>
+          renderPhoto(
+            photo,
+            `Celebration photo ${index + 4}`,
+            "aspect-[4/3]"
+          )
+        )}
       </div>
 
-      {photos.slice(1, 3).map((photo, index) => (
-        <div key={photo} className="min-h-0 overflow-hidden">
-          <img
-            src={photo}
-            alt={`Celebration photo ${index + 2}`}
-            className="h-full min-h-[110px] w-full object-cover sm:min-h-[205px]"
-          />
-        </div>
-      ))}
-
-      {photos.slice(3, 7).map((photo, index) => (
-        <div key={photo} className="min-h-0 overflow-hidden">
-          <img
-            src={photo}
-            alt={`Celebration photo ${index + 4}`}
-            className="aspect-[4/3] h-full w-full object-cover"
-          />
-        </div>
-      ))}
+      {downloadError && (
+        <p className="mt-3 text-center text-xs text-red-600">
+          {downloadError}
+        </p>
+      )}
     </div>
   );
 }
+
 
 // function WishGallery({ photos }: { photos: string[] }) {
 //   if (!photos.length) return null;
@@ -396,7 +506,12 @@ function PublicWishesContent() {
 
       {occasion.photos.length > 0 && (
         <section className="px-5 pb-16 sm:px-8">
-          <CelebrationGallery photos={occasion.photos} />
+          <CelebrationGallery
+            photos={occasion.photos}
+            allowPhotoDownload={occasion.allow_photo_download}
+            username={username}
+            slug={slug}
+          />
         </section>
       )}
 

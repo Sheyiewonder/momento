@@ -6,6 +6,7 @@ from sqlalchemy import (
     Text,
     Date,
     DateTime,
+    Boolean,
     ForeignKey,
     UniqueConstraint,
 )
@@ -40,6 +41,12 @@ class Occasion(Base):
     occasion_type: Mapped[str] = mapped_column(String(40), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     event_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    
+    allow_photo_download: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        nullable=False,
+    )
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
