@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState, Suspense } from "react";
 import { useParams } from "next/navigation";
 import {
   ArrowRight,
-  Camera,
   CheckCircle2,
   Heart,
   ImagePlus,
@@ -266,72 +265,72 @@ function PublicWishesContent() {
   }
 
 
-  if (submitted) {
-    return (
-      <main className="flex min-h-screen flex-col bg-white text-charcoal">
-        <header className="border-b border-[#E8EAEC]">
-          <div className="mx-auto flex h-[68px] max-w-6xl items-center px-5 sm:px-8">
-            <a
-              href="/"
-              className="font-display text-3xl font-semibold tracking-tight"
-            >
-              momento<span className="text-sterling">.</span>
-            </a>
-          </div>
-        </header>
+  // if (submitted) {
+  //   return (
+  //     <main className="flex min-h-screen flex-col bg-white text-charcoal">
+  //       <header className="border-b border-[#E8EAEC]">
+  //         <div className="mx-auto flex h-[68px] max-w-6xl items-center px-5 sm:px-8">
+  //           <a
+  //             href="/"
+  //             className="font-display text-3xl font-semibold tracking-tight"
+  //           >
+  //             momento<span className="text-sterling">.</span>
+  //           </a>
+  //         </div>
+  //       </header>
 
-        <section className="flex flex-1 items-center justify-center px-5 py-20">
-          <div className="w-full max-w-lg text-center">
-            <div className="mx-auto mb-8 flex h-20 w-20 items-center justify-center rounded-full border border-[#DCE5DE] bg-[#F5F9F5]">
-              <CheckCircle2
-                size={38}
-                strokeWidth={1.5}
-                className="text-[#557A61]"
-              />
-            </div>
+  //       <section className="flex flex-1 items-center justify-center px-5 py-20">
+  //         <div className="w-full max-w-lg text-center">
+  //           <div className="mx-auto mb-8 flex h-20 w-20 items-center justify-center rounded-full border border-[#DCE5DE] bg-[#F5F9F5]">
+  //             <CheckCircle2
+  //               size={38}
+  //               strokeWidth={1.5}
+  //               className="text-[#557A61]"
+  //             />
+  //           </div>
 
-            <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.25em] text-slate">
-              A moment made more special
-            </p>
+  //           <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.25em] text-slate">
+  //             A moment made more special
+  //           </p>
 
-            <h1 className="font-display text-4xl leading-tight tracking-tight sm:text-5xl">
-              Your wish has been sent.
-            </h1>
+  //           <h1 className="font-display text-4xl leading-tight tracking-tight sm:text-5xl">
+  //             Your wish has been sent.
+  //           </h1>
 
-            <p className="mx-auto mt-5 max-w-md text-sm leading-8 text-slate sm:text-base">
-              Thank you for taking the time to make this celebration
-              more meaningful. Your thoughtful words have been
-              delivered to {occasion.celebrant.display_name}.
-            </p>
+  //           <p className="mx-auto mt-5 max-w-md text-sm leading-8 text-slate sm:text-base">
+  //             Thank you for taking the time to make this celebration
+  //             more meaningful. Your thoughtful words have been
+  //             delivered to {occasion.celebrant.display_name}.
+  //           </p>
 
-            <Link
-              href={`/${occasion.celebrant.username}/${slug}`}
-              className="mt-8 inline-flex items-center gap-2 text-sm font-semibold text-graphite underline underline-offset-4 transition hover:text-charcoal"
-            >
-              <ArrowRight className="h-4 w-4 rotate-180" />
-              Submit another wish
-            </Link>
+  //           <Link
+  //             href={`/${occasion.celebrant.username}/${slug}`}
+  //             className="mt-8 inline-flex items-center gap-2 text-sm font-semibold text-graphite underline underline-offset-4 transition hover:text-charcoal"
+  //           >
+  //             <ArrowRight className="h-4 w-4 rotate-180" />
+  //             Submit another wish
+  //           </Link>
 
-            <div className="mx-auto mt-9 flex items-center justify-center gap-2 text-xs text-slate">
-              <span className="h-px w-8 bg-silver" />
-              Every moment deserves to be remembered
-              <span className="h-px w-8 bg-silver" />
-            </div>
-          </div>
-        </section>
+  //           <div className="mx-auto mt-9 flex items-center justify-center gap-2 text-xs text-slate">
+  //             <span className="h-px w-8 bg-silver" />
+  //             Every moment deserves to be remembered
+  //             <span className="h-px w-8 bg-silver" />
+  //           </div>
+  //         </div>
+  //       </section>
 
-        <footer className="border-t border-[#E8EAEC] px-5 py-8 text-center">
-          <a href="/" className="font-display text-2xl font-semibold">
-            momento<span className="text-sterling">.</span>
-          </a>
+  //       <footer className="border-t border-[#E8EAEC] px-5 py-8 text-center">
+  //         <a href="/" className="font-display text-2xl font-semibold">
+  //           momento<span className="text-sterling">.</span>
+  //         </a>
 
-          <p className="mt-2 text-[11px] text-slate">
-            Every moment deserves to be remembered.
-          </p>
-        </footer>
-      </main>
-    );
-  }
+  //         <p className="mt-2 text-[11px] text-slate">
+  //           Every moment deserves to be remembered.
+  //         </p>
+  //       </footer>
+  //     </main>
+  //   );
+  // }
 
 
   return (
@@ -621,6 +620,71 @@ function PublicWishesContent() {
           )}
         </div>
       </section> */}
+
+
+      {submitted && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/50 px-5 py-6 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="wish-success-title"
+        >
+          <div className="relative w-full max-w-md animate-in fade-in zoom-in-95 duration-200 rounded-3xl border border-[#E8EAEC] bg-white px-7 py-10 text-center shadow-2xl sm:px-10">
+
+            {/* Close button */}
+            <button
+              type="button"
+              onClick={() => setSubmitted(false)}
+              aria-label="Close confirmation"
+              className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full bg-platinum text-slate transition hover:bg-silver hover:text-charcoal"
+            >
+              <X size={17} />
+            </button>
+
+            {/* Success icon */}
+            <div className="mx-auto mb-7 flex h-20 w-20 items-center justify-center rounded-full border border-[#DCE5DE] bg-[#F5F9F5]">
+              <CheckCircle2
+                size={38}
+                strokeWidth={1.5}
+                className="text-[#557A61]"
+              />
+            </div>
+
+            <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.25em] text-slate">
+              A moment made more special
+            </p>
+
+            <h2
+              id="wish-success-title"
+              className="font-display text-3xl leading-tight tracking-tight sm:text-4xl"
+            >
+              Your wish has been sent.
+            </h2>
+
+            <p className="mx-auto mt-4 max-w-sm text-sm leading-7 text-slate">
+              Thank you for taking the time to make this celebration
+              more meaningful. Your thoughtful words have been
+              delivered to {occasion.celebrant.display_name}.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => setSubmitted(false)}
+              className="mt-8 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-charcoal px-5 text-sm font-semibold text-white transition hover:bg-graphite"
+            >
+              Submit another wish
+              <ArrowRight size={16} />
+            </button>
+
+            <div className="mx-auto mt-7 flex items-center justify-center gap-2 text-[10px] text-slate">
+              <span className="h-px w-6 bg-silver" />
+              Every moment deserves to be remembered
+              <span className="h-px w-6 bg-silver" />
+            </div>
+          </div>
+        </div>
+      )}
+
 
       <footer className="border-t border-[#E8EAEC] px-5 py-8 text-center">
         <a href="/" className="font-display text-2xl font-semibold">
