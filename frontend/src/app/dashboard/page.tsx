@@ -276,7 +276,7 @@ export default function DashboardPage() {
         },
       });
 
-      const occasions = response.data;
+      const occasions = response.data.occasions;
       const fullOccasion = occasions.find(
         (item: any) => item.id === occasion.id
       );
