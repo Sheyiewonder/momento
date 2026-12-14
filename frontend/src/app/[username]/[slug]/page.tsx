@@ -8,13 +8,12 @@ import {
   CheckCircle2,
   Heart,
   ImagePlus,
-  Link,
   LoaderCircle,
   Send,
   Sparkles,
   X,
 } from "lucide-react";
-// import Link from "next/link";
+import Link from "next/link";
 
 import api, { getApiError } from "@/lib/api";
 
