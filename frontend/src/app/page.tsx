@@ -303,7 +303,7 @@ export default function HomePage() {
                     {occasion.name}
                   </h3>
 
-                  <p className="mt-3 text-sm leading-6 text-[#202327]/60">
+                  <p className="whitespace-pre-wrap break-words mt-3 text-sm leading-6 text-[#202327]/60">
                     {occasion.description}
                   </p>
 

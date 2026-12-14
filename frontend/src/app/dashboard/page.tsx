@@ -668,7 +668,7 @@ export default function DashboardPage() {
                         <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate">
                           {occasion.occasion_type}
                         </p>
-                        <h3 className="mt-1 truncate font-display text-2xl">
+                        <h3 className="whitespace-pre-wrap break-words mt-1 truncate font-display text-2xl">
                           {occasion.title}
                         </h3>
                         <p className="mt-1 text-xs text-slate">
@@ -768,7 +768,7 @@ export default function DashboardPage() {
                     </div>
                     <Heart size={18} className="shrink-0 text-sterling" />
                   </div>
-                  <p className="mt-4 text-sm leading-7 text-graphite">
+                  <p className="whitespace-pre-wrap break-words mt-4 text-sm leading-7 text-graphite">
                     {wish.message}
                   </p>
                   {wish.photos.length > 0 && (

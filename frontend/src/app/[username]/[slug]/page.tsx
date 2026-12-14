@@ -355,7 +355,7 @@ function PublicWishesContent() {
             {occasion.occasion_type} celebration
           </p>
 
-          <h1 className="font-display text-5xl leading-[1.1] tracking-tight sm:text-6xl lg:text-7xl">
+          <h1 className="whitespace-pre-wrap break-words font-display text-5xl leading-[1.1] tracking-tight sm:text-6xl lg:text-7xl">
             {occasion.title}
           </h1>
 
@@ -373,7 +373,7 @@ function PublicWishesContent() {
           )}
 
           {occasion.description && (
-            <p className="mx-auto mt-7 max-w-2xl text-sm leading-8 text-slate sm:text-base">
+            <p className="whitespace-pre-wrap break-words mx-auto mt-7 max-w-2xl text-sm leading-8 text-slate sm:text-base">
               {occasion.description}
             </p>
           )}
