@@ -29,12 +29,14 @@ class OccasionCreate(BaseModel):
     occasion_type: str = Field(min_length=2, max_length=40)
     description: str | None = Field(default=None, max_length=2000)
     event_date: date | None = None
+    allow_photo_download: bool = False
 
 class OccasionUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=2, max_length=120)
     occasion_type: str | None = Field(default=None, min_length=2, max_length=40)
     description: str | None = Field(default=None, max_length=2000)
     event_date: date | None = None
+    allow_photo_download: bool | None = None
 
 def make_slug(value: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
@@ -62,6 +64,7 @@ def occasion_data(occasion: Occasion) -> dict:
         ],
         "wish_count": len(occasion.wishes),
         "created_at": occasion.created_at.isoformat(),
+        "allow_photo_download": occasion.allow_photo_download,
     }
 
 
@@ -96,6 +99,7 @@ async def create_occasion(
         occasion_type=payload.occasion_type.strip().lower(),
         description=payload.description,
         event_date=payload.event_date,
+        allow_photo_download=payload.allow_photo_download,
     )
 
     db.add(occasion)
@@ -187,6 +191,9 @@ async def update_occasion(
         occasion.event_date = updates["event_date"]
 
     await db.commit()
+
+    if "allow_photo_download" in updates:
+        occasion.allow_photo_download = updates["allow_photo_download"]
 
     result = await db.execute(
         select(Occasion)

@@ -2,6 +2,12 @@
 import html
 import uuid
 
+import httpx
+
+from urllib.parse import urlparse
+from fastapi import Response
+from app.models.occasion import Occasion, OccasionPhoto
+
 from fastapi import (
     APIRouter,
     Depends,
@@ -92,6 +98,112 @@ async def get_public_occasion(
         )
 
     return public_occasion_data(occasion, owner)
+
+
+@router.get("/{username}/{slug}/photos/{photo_id}/download")
+async def download_occasion_photo(
+    username: str,
+    slug: str,
+    photo_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+):
+    # Find the requested public celebration.
+    occasion = await db.scalar(
+        select(Occasion)
+        .join(User, Occasion.user_id == User.id)
+        .where(
+            User.username == username.lower(),
+            User.is_active.is_(True),
+            User.is_verified.is_(True),
+            Occasion.slug == slug,
+        )
+    )
+
+    if not occasion:
+        raise HTTPException(
+            status_code=404,
+            detail="This celebration could not be found.",
+        )
+
+    # Enforce the celebrant's download permission.
+    if not occasion.allow_photo_download:
+        raise HTTPException(
+            status_code=403,
+            detail="The celebrant has disabled photo downloads.",
+        )
+
+    # Ensure this photo belongs to the requested celebration.
+    photo = await db.scalar(
+        select(OccasionPhoto).where(
+            OccasionPhoto.id == photo_id,
+            OccasionPhoto.occasion_id == occasion.id,
+        )
+    )
+
+    if not photo:
+        raise HTTPException(
+            status_code=404,
+            detail="Celebration photo not found.",
+        )
+
+    # Only retrieve images from Cloudinary.
+    parsed_url = urlparse(photo.image_url)
+
+    if (
+        parsed_url.scheme != "https"
+        or parsed_url.hostname != "res.cloudinary.com"
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid celebration photo URL.",
+        )
+
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            image_response = await client.get(photo.image_url)
+
+            image_response.raise_for_status()
+
+        content_type = image_response.headers.get(
+            "content-type",
+            "application/octet-stream",
+        ).split(";")[0].strip().lower()
+
+        if content_type not in {
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "image/gif",
+        }:
+            raise HTTPException(
+                status_code=502,
+                detail="The requested file is not a supported image.",
+            )
+
+        extension = {
+            "image/jpeg": "jpg",
+            "image/png": "png",
+            "image/webp": "webp",
+            "image/gif": "gif",
+        }[content_type]
+
+        return Response(
+            content=image_response.content,
+            media_type=content_type,
+            headers={
+                "Content-Disposition": (
+                    f'attachment; filename="momento-celebration-{photo.id}.{extension}"'
+                ),
+                "Cache-Control": "private, no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
+    except httpx.HTTPError:
+        raise HTTPException(
+            status_code=502,
+            detail="Unable to retrieve the celebration photo. Please try again.",
+        )
 
 
 @router.post("/{username}/{slug}/wishes", status_code=201)

@@ -32,6 +32,7 @@ type Occasion = {
   share_url: string;
   wish_count: number;
   photos: string[];
+  allow_photo_download: boolean;
 };
 
 type OccasionPhoto = {
@@ -139,6 +140,48 @@ function Gallery({
   );
 }
 
+function DownloadPermissionToggle({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#E5E7E9] bg-[#FAFAFA] p-4">
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-charcoal">
+          Allow photo downloads
+        </p>
+        <p className="mt-1 text-xs leading-5 text-slate">
+          Let visitors download the celebration photos displayed on your
+          public page.
+        </p>
+        <p className="mt-2 text-[11px] font-medium text-graphite">
+          {checked ? "Downloads enabled" : "Downloads disabled"}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label="Allow visitors to download celebration photos"
+        onClick={() => onChange(!checked)}
+        className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
+          checked ? "bg-charcoal" : "bg-[#CDD1D5]"
+        }`}
+      >
+        <span
+          className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+            checked ? "translate-x-6" : "translate-x-1"
+          }`}
+        />
+      </button>
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const router = useRouter();
 
@@ -159,6 +202,8 @@ export default function DashboardPage() {
   const [editDescription, setEditDescription] = useState("");
   const [editEventDate, setEditEventDate] = useState("");
 
+  const [editAllowPhotoDownload, setEditAllowPhotoDownload] = useState(false);
+
   const [existingPhotos, setExistingPhotos] = useState<OccasionPhoto[]>([]);
   const [removedPhotoIds, setRemovedPhotoIds] = useState<string[]>([]);
   const [newEditPhotos, setNewEditPhotos] = useState<File[]>([]);
@@ -168,6 +213,7 @@ export default function DashboardPage() {
   const [occasionType, setOccasionType] = useState("Birthday");
   const [description, setDescription] = useState("");
   const [eventDate, setEventDate] = useState("");
+  const [allowPhotoDownload, setAllowPhotoDownload] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
 
@@ -230,6 +276,7 @@ export default function DashboardPage() {
     setOccasionType("Birthday");
     setDescription("");
     setEventDate("");
+    setAllowPhotoDownload(false);
     setPhotos([]);
   };
 
@@ -292,6 +339,10 @@ export default function DashboardPage() {
       );
       setEditDescription(fullOccasion.description || "");
       setEditEventDate(fullOccasion.event_date || "");
+
+      setEditAllowPhotoDownload(
+        fullOccasion.allow_photo_download ?? false
+      );
 
       setExistingPhotos(fullOccasion.photos || []);
       setRemovedPhotoIds([]);
@@ -382,6 +433,7 @@ export default function DashboardPage() {
           occasion_type: editOccasionType,
           description: editDescription || null,
           event_date: editEventDate || null,
+          allow_photo_download: editAllowPhotoDownload,
         },
         { headers }
       );
@@ -445,6 +497,7 @@ export default function DashboardPage() {
           occasion_type: occasionType,
           description: description || null,
           event_date: eventDate || null,
+          allow_photo_download: allowPhotoDownload,
         },
         { headers }
       );
@@ -1002,6 +1055,11 @@ export default function DashboardPage() {
                   )}
                 </div>
 
+                <DownloadPermissionToggle
+                  checked={editAllowPhotoDownload}
+                  onChange={setEditAllowPhotoDownload}
+                />
+
                 <div className="flex flex-col gap-3 border-t border-[#EEF0F1] pt-5 sm:flex-row">
                   <button
                     type="button"
@@ -1154,6 +1212,11 @@ export default function DashboardPage() {
                   </div>
                 )}
               </div>
+
+              <DownloadPermissionToggle
+                checked={allowPhotoDownload}
+                onChange={setAllowPhotoDownload}
+              />
 
               <button
                 type="submit"
