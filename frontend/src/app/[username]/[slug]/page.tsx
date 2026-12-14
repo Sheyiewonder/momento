@@ -17,13 +17,13 @@ import {
 
 import api, { getApiError } from "@/lib/api";
 
-type PublicWish = {
-  id: string;
-  sender_name: string;
-  message: string;
-  created_at: string;
-  photos: string[];
-};
+// type PublicWish = {
+//   id: string;
+//   sender_name: string;
+//   message: string;
+//   created_at: string;
+//   photos: string[];
+// };
 
 type PublicOccasion = {
   title: string;
@@ -35,7 +35,6 @@ type PublicOccasion = {
     display_name: string;
   };
   photos: string[];
-  wishes: PublicWish[];
 };
 
 function formatDate(value: string | null) {
@@ -96,34 +95,34 @@ function CelebrationGallery({ photos }: { photos: string[] }) {
   );
 }
 
-function WishGallery({ photos }: { photos: string[] }) {
-  if (!photos.length) return null;
+// function WishGallery({ photos }: { photos: string[] }) {
+//   if (!photos.length) return null;
 
-  return (
-    <div
-      className={`mt-4 grid gap-2 ${
-        photos.length === 1
-          ? "grid-cols-1"
-          : photos.length === 2
-            ? "grid-cols-2"
-            : "grid-cols-2 sm:grid-cols-3"
-      }`}
-    >
-      {photos.map((photo, index) => (
-        <img
-          key={photo}
-          src={photo}
-          alt={`Shared memory ${index + 1}`}
-          className={`w-full rounded-xl object-cover ${
-            photos.length === 1
-              ? "max-h-80"
-              : "aspect-square"
-          }`}
-        />
-      ))}
-    </div>
-  );
-}
+//   return (
+//     <div
+//       className={`mt-4 grid gap-2 ${
+//         photos.length === 1
+//           ? "grid-cols-1"
+//           : photos.length === 2
+//             ? "grid-cols-2"
+//             : "grid-cols-2 sm:grid-cols-3"
+//       }`}
+//     >
+//       {photos.map((photo, index) => (
+//         <img
+//           key={photo}
+//           src={photo}
+//           alt={`Shared memory ${index + 1}`}
+//           className={`w-full rounded-xl object-cover ${
+//             photos.length === 1
+//               ? "max-h-80"
+//               : "aspect-square"
+//           }`}
+//         />
+//       ))}
+//     </div>
+//   );
+// }
 
 function PublicWishesContent() {
   const params = useParams<{ username: string; slug: string }>();
@@ -226,7 +225,6 @@ function PublicWishesContent() {
       setMessage("");
       setPhotos([]);
 
-      await loadOccasion();
     } catch (error) {
       setSubmitError(getApiError(error));
     } finally {
@@ -266,6 +264,67 @@ function PublicWishesContent() {
       </main>
     );
   }
+
+
+  if (submitted) {
+    return (
+      <main className="flex min-h-screen flex-col bg-white text-charcoal">
+        <header className="border-b border-[#E8EAEC]">
+          <div className="mx-auto flex h-[68px] max-w-6xl items-center px-5 sm:px-8">
+            <a
+              href="/"
+              className="font-display text-3xl font-semibold tracking-tight"
+            >
+              momento<span className="text-sterling">.</span>
+            </a>
+          </div>
+        </header>
+
+        <section className="flex flex-1 items-center justify-center px-5 py-20">
+          <div className="w-full max-w-lg text-center">
+            <div className="mx-auto mb-8 flex h-20 w-20 items-center justify-center rounded-full border border-[#DCE5DE] bg-[#F5F9F5]">
+              <CheckCircle2
+                size={38}
+                strokeWidth={1.5}
+                className="text-[#557A61]"
+              />
+            </div>
+
+            <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.25em] text-slate">
+              A moment made more special
+            </p>
+
+            <h1 className="font-display text-4xl leading-tight tracking-tight sm:text-5xl">
+              Your wish has been sent.
+            </h1>
+
+            <p className="mx-auto mt-5 max-w-md text-sm leading-8 text-slate sm:text-base">
+              Thank you for taking the time to make this celebration
+              more meaningful. Your thoughtful words have been
+              delivered to {occasion.celebrant.display_name}.
+            </p>
+
+            <div className="mx-auto mt-9 flex items-center justify-center gap-2 text-xs text-slate">
+              <span className="h-px w-8 bg-silver" />
+              Every moment deserves to be remembered
+              <span className="h-px w-8 bg-silver" />
+            </div>
+          </div>
+        </section>
+
+        <footer className="border-t border-[#E8EAEC] px-5 py-8 text-center">
+          <a href="/" className="font-display text-2xl font-semibold">
+            momento<span className="text-sterling">.</span>
+          </a>
+
+          <p className="mt-2 text-[11px] text-slate">
+            Every moment deserves to be remembered.
+          </p>
+        </footer>
+      </main>
+    );
+  }
+
 
   return (
     <main className="min-h-screen overflow-hidden bg-white text-charcoal">
@@ -345,7 +404,7 @@ function PublicWishesContent() {
             </p>
           </div>
 
-          {submitted && (
+          {/* {submitted && (
             <div className="mb-6 rounded-2xl border border-[#DCE5DE] bg-[#F5F9F5] p-5 text-center">
               <CheckCircle2 className="mx-auto mb-3 text-[#557A61]" size={27} />
               <p className="font-semibold text-[#355B40]">
@@ -361,7 +420,7 @@ function PublicWishesContent() {
                 Send another wish
               </button>
             </div>
-          )}
+          )} */}
 
           {!submitted && (
             <form
@@ -485,72 +544,6 @@ function PublicWishesContent() {
                 </p>
               </div>
             </form>
-          )}
-        </div>
-      </section>
-
-      <section className="px-5 py-16 sm:px-8 sm:py-20">
-        <div className="mx-auto max-w-5xl">
-          <div className="mb-9 text-center">
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate">
-              Words from the heart
-            </p>
-            <h2 className="mt-3 font-display text-4xl sm:text-5xl">
-              Wishes & memories
-            </h2>
-            <p className="mt-3 text-sm text-slate">
-              {occasion.wishes.length} wishes shared so far
-            </p>
-          </div>
-
-          {occasion.wishes.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#CDD1D5] px-6 py-12 text-center">
-              <Heart className="mx-auto mb-4 text-sterling" size={26} />
-              <p className="font-display text-2xl">
-                Be the first to leave a wish.
-              </p>
-              <p className="mt-2 text-sm text-slate">
-                Your message could be the first beautiful memory here.
-              </p>
-              <a
-                href="#send-wish"
-                className="mt-5 inline-flex items-center gap-2 text-xs font-semibold underline underline-offset-4"
-              >
-                Write a wish <ArrowRight size={14} />
-              </a>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {occasion.wishes.map((wish) => (
-                <article
-                  key={wish.id}
-                  className="rounded-2xl border border-[#E8EAEC] bg-white p-5 sm:p-6"
-                >
-                  <div className="mb-4 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-platinum font-display text-lg">
-                        {wish.sender_name.charAt(0).toUpperCase()}
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold">
-                          {wish.sender_name}
-                        </p>
-                        <p className="mt-0.5 text-[10px] text-slate">
-                          {formatDate(wish.created_at)}
-                        </p>
-                      </div>
-                    </div>
-                    <Heart size={17} className="text-sterling" />
-                  </div>
-
-                  <p className="whitespace-pre-wrap text-sm leading-7 text-graphite">
-                    {wish.message}
-                  </p>
-
-                  <WishGallery photos={wish.photos} />
-                </article>
-              ))}
-            </div>
           )}
         </div>
       </section>
