@@ -9,13 +9,14 @@ import {
   Gift,
   Heart,
   Image as ImageIcon,
-  Menu,
   MessageCircleHeart,
   PartyPopper,
   Sparkles,
   Star,
   Users,
 } from "lucide-react";
+
+import PublicMobileMenu from "@/components/navigation/public-mobile-menu";
 
 const occasions = [
   {
@@ -135,12 +136,9 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <button
-            aria-label="Open navigation"
-            className="rounded-full border border-[#343A40]/10 p-3 text-[#343A40] md:hidden"
-          >
-            <Menu size={21} />
-          </button>
+
+            <PublicMobileMenu/>
+         
         </div>
       </header>
 

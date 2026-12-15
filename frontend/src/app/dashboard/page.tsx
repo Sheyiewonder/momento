@@ -13,6 +13,7 @@ import {
   ImagePlus,
   LoaderCircle,
   LogOut,
+  Menu,
   MessageCircle,
   Pencil,
   Plus,
@@ -217,6 +218,8 @@ export default function DashboardPage() {
   const [photos, setPhotos] = useState<File[]>([]);
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
 
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   // Create preview URLs when the selected files change, then revoke them
   // when the selection changes or the component unmounts.
   useEffect(() => {
@@ -240,6 +243,28 @@ export default function DashboardPage() {
       previewUrls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, [newEditPhotos]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [mobileMenuOpen]);
+
+  const closeMobileMenu = () => setMobileMenuOpen(false);
 
   const loadDashboard = useCallback(async () => {
     const token = sessionStorage.getItem("momento_access_token");
@@ -582,7 +607,10 @@ export default function DashboardPage() {
     <main className="min-h-screen bg-[#FAFAFA] text-charcoal">
       <header className="sticky top-0 z-30 border-b border-[#E8EAEC] bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between px-5 sm:px-8 lg:px-12">
-          <Link href="/" className="font-display text-3xl font-semibold tracking-tight">
+          <Link
+            href="/"
+            className="font-display text-3xl font-semibold tracking-tight"
+          >
             momento<span className="text-[#AEB4BC]">.</span>
           </Link>
 
@@ -590,19 +618,172 @@ export default function DashboardPage() {
             <span className="hidden text-sm text-slate sm:block">
               @{data?.user.username}
             </span>
+
+            {/* Desktop sign out */}
             <button
+              type="button"
               onClick={logout}
-              className="flex items-center gap-2 rounded-xl border border-[#E4E7EA] px-3 py-2.5 text-xs font-semibold transition hover:bg-platinum sm:px-4 sm:text-sm"
+              className="hidden items-center gap-2 rounded-xl border border-[#E4E7EA] px-3 py-2.5 text-xs font-semibold transition hover:bg-platinum sm:flex sm:px-4 sm:text-sm"
             >
               <LogOut size={16} />
-              <span className="hidden sm:inline">Sign out</span>
+              Sign out
+            </button>
+
+            {/* Mobile menu button */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open dashboard navigation"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="dashboard-mobile-navigation"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E4E7EA] text-charcoal transition hover:bg-platinum sm:hidden"
+            >
+              <Menu size={21} />
             </button>
           </div>
         </div>
       </header>
 
+      {/* Mobile dashboard navigation */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-[50] sm:hidden">
+          {/* Backdrop */}
+          <button
+            type="button"
+            aria-label="Close dashboard navigation"
+            onClick={closeMobileMenu}
+            className="absolute inset-0 h-full w-full bg-charcoal/45 backdrop-blur-[2px]"
+          />
+
+          {/* Navigation drawer */}
+          <aside
+            id="dashboard-mobile-navigation"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Dashboard navigation"
+            className="absolute right-0 top-0 flex h-full w-[min(88%,360px)] flex-col bg-white shadow-2xl motion-safe:animate-[dashboard-drawer-in_250ms_ease-out]"
+          >
+            {/* Drawer header */}
+            <div className="flex h-[72px] items-center justify-between border-b border-[#E8EAEC] px-6">
+              <Link
+                href="/dashboard"
+                onClick={closeMobileMenu}
+                className="font-display text-3xl font-semibold tracking-tight text-charcoal"
+              >
+                momento<span className="text-[#AEB4BC]">.</span>
+              </Link>
+
+              <button
+                type="button"
+                onClick={closeMobileMenu}
+                aria-label="Close menu"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E8EAEC] text-charcoal transition hover:bg-platinum"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* User information */}
+            <div className="border-b border-[#E8EAEC] px-6 py-6">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-platinum text-graphite">
+                  <Sparkles size={19} />
+                </div>
+
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate">
+                    Your personal space
+                  </p>
+                  <p className="mt-1 truncate text-sm font-semibold text-charcoal">
+                    @{data?.user.username}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Navigation links */}
+            <nav className="flex flex-1 flex-col px-6 py-7">
+              <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.2em] text-[#AEB4BC]">
+                Workspace
+              </p>
+
+              <div className="space-y-2">
+                <a
+                  href="#dashboard-overview"
+                  onClick={closeMobileMenu}
+                  className="flex items-center gap-4 rounded-xl px-4 py-4 text-sm font-medium text-graphite transition hover:bg-platinum"
+                >
+                  <Sparkles size={19} strokeWidth={1.7} />
+                  Dashboard
+                </a>
+
+                <a
+                  href="#my-celebrations"
+                  onClick={closeMobileMenu}
+                  className="flex items-center gap-4 rounded-xl px-4 py-4 text-sm font-medium text-graphite transition hover:bg-platinum"
+                >
+                  <Gift size={19} strokeWidth={1.7} />
+                  My Celebrations
+                </a>
+
+                <a
+                  href="#recent-wishes"
+                  onClick={closeMobileMenu}
+                  className="flex items-center gap-4 rounded-xl px-4 py-4 text-sm font-medium text-graphite transition hover:bg-platinum"
+                >
+                  <Heart size={19} strokeWidth={1.7} />
+                  Recent Wishes
+                </a>
+              </div>
+
+              {/* Create occasion */}
+              <div className="mt-8 border-t border-[#E8EAEC] pt-7">
+                <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.2em] text-[#AEB4BC]">
+                  Create something special
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMobileMenu();
+                    setError("");
+                    setShowCreate(true);
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-charcoal px-4 py-4 text-sm font-semibold text-white transition hover:bg-graphite"
+                >
+                  <Plus size={18} />
+                  Create an Occasion
+                </button>
+              </div>
+
+              {/* Sign out */}
+              <div className="mt-auto border-t border-[#E8EAEC] pt-6">
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMobileMenu();
+                    logout();
+                  }}
+                  className="flex w-full items-center gap-4 rounded-xl px-4 py-4 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+                >
+                  <LogOut size={19} />
+                  Sign Out
+                </button>
+
+                <p className="mt-5 text-center text-[11px] text-[#AEB4BC]">
+                  Every moment deserves to be remembered.
+                </p>
+              </div>
+            </nav>
+          </aside>
+        </div>
+      )}
+
       <div className="mx-auto max-w-[1440px] px-5 py-9 sm:px-8 sm:py-12 lg:px-12">
-        <section className="mb-10 flex flex-col justify-between gap-6 md:flex-row md:items-end">
+            <section
+        id="dashboard-overview"
+        className="mb-10 flex flex-col justify-between gap-6 md:flex-row md:items-end scroll-mt-24"
+      >
           <div>
             <p className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-slate">
               <Sparkles size={14} />
@@ -675,7 +856,7 @@ export default function DashboardPage() {
           ))}
         </section>
 
-        <section className="mb-12">
+        <section id="my-celebrations" className="mb-12 scroll-mt-24">
           <div className="mb-6 flex items-end justify-between">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate">
@@ -789,7 +970,7 @@ export default function DashboardPage() {
           )}
         </section>
 
-        <section>
+        <section id="recent-wishes" className="scroll-mt-24">
           <div className="mb-6">
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate">
               From your people

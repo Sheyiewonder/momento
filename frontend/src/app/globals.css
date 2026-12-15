@@ -52,3 +52,22 @@ a {
   background: #D9DDE1;
   color: #202327;
 }
+
+@keyframes momento-drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes dashboard-drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
