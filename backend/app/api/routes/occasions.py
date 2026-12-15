@@ -190,10 +190,11 @@ async def update_occasion(
     if "event_date" in updates:
         occasion.event_date = updates["event_date"]
 
-    await db.commit()
 
     if "allow_photo_download" in updates:
         occasion.allow_photo_download = updates["allow_photo_download"]
+
+    await db.commit()
 
     result = await db.execute(
         select(Occasion)

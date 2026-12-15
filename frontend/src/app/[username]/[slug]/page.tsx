@@ -118,6 +118,13 @@ function CelebrationGallery({
     }
   };
 
+  console.log("Gallery debug:", {
+    photoCount: photos.length,
+    allowPhotoDownload,
+    username,
+    slug,
+  });
+
   if (!photos.length) return null;
 
   const renderPhoto = (
@@ -143,7 +150,7 @@ function CelebrationGallery({
           disabled={downloadingPhotoId === photo.id}
           aria-label="Download celebration photo"
           title="Download photo"
-          className="absolute bottom-3 right-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-gray-800 shadow-md transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+          className="absolute bottom-3 right-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/80 text-gray-800 shadow-md opacity-100 transition-all duration-200 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {downloadingPhotoId === photo.id ? (
             <LoaderCircle size={18} className="animate-spin" />
@@ -272,12 +279,18 @@ function PublicWishesContent() {
         `/public/${encodeURIComponent(username)}/${encodeURIComponent(slug)}`
       );
 
+      // setOccasion(response.data);
+      console.log("Public occasion response:", response.data);
+      console.log("Download permission:", response.data.allow_photo_download);
+
       setOccasion(response.data);
     } catch (error) {
       setLoadError(getApiError(error));
     } finally {
       setLoading(false);
     }
+
+    
   }, [username, slug]);
 
   useEffect(() => {
