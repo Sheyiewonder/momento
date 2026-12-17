@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    .mark {
+      fill: #202327;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .mark {
+        fill: #FFFFFF;
+      }
+    }
+  </style>
+
+  <text
+    class="mark"
+    x="5"
+    y="48"
+    font-family="DM Sans, Arial, sans-serif"
+    font-size="48"
+    font-weight="800"
+    letter-spacing="-4"
+  >M</text>
+
+  <circle class="mark" cx="54" cy="43" r="4.5"/>
+</svg>
