@@ -9,6 +9,7 @@ import { Check, CircleAlert, LoaderCircle, Sparkles } from "lucide-react";
 import AuthShell from "@/components/auth/auth-shell";
 import AuthField from "@/components/auth/auth-field";
 import api, { getApiError } from "@/lib/api";
+import { useNotification } from "@/components/providers/notification-provider";
 
 interface UsernameCheck {
   available: boolean;
@@ -25,7 +26,7 @@ export default function RegisterPage() {
   const [usernameCheck, setUsernameCheck] = useState<UsernameCheck | null>(null);
   const [checkingUsername, setCheckingUsername] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
+  const { showError, showSuccess } = useNotification();
 
   useEffect(() => {
     const normalized = username.trim().toLowerCase();
@@ -57,25 +58,35 @@ export default function RegisterPage() {
     return () => window.clearTimeout(timer);
   }, [username]);
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault();
-    setError("");
 
     const normalizedEmail = email.trim().toLowerCase();
     const normalizedUsername = username.trim().toLowerCase();
 
     if (!/^[a-z0-9_]{3,30}$/.test(normalizedUsername)) {
-      setError("Your username must be 3–30 characters and contain only letters, numbers or underscores.");
+      showError(
+        "Your username must be 3–30 characters and contain only letters, numbers or underscores.",
+        "Invalid username"
+      );
       return;
     }
 
     if (password.length < 8) {
-      setError("Your password must contain at least 8 characters.");
+      showError(
+        "Your password must contain at least 8 characters.",
+        "Password too short"
+      );
       return;
     }
 
     if (usernameCheck?.available === false) {
-      setError("That username is already taken. Please choose another.");
+      showError(
+        "That username is already taken. Please choose another.",
+        "Username unavailable"
+      );
       return;
     }
 
@@ -88,11 +99,16 @@ export default function RegisterPage() {
         password,
       });
 
+      showSuccess(
+        "Your account has been created. Check your email for the verification link.",
+        "Welcome to Momento"
+      );
+
       router.push(
         `/check-email?email=${encodeURIComponent(normalizedEmail)}`
       );
     } catch (err) {
-      setError(getApiError(err));
+      showError(getApiError(err), "Registration failed");
     } finally {
       setSubmitting(false);
     }
@@ -193,13 +209,6 @@ export default function RegisterPage() {
           autoComplete="new-password"
           hint="Use at least 8 characters."
         />
-
-        {error && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
-            <CircleAlert size={17} className="mt-0.5 shrink-0" />
-            <p>{error}</p>
-          </div>
-        )}
 
         <button
           type="submit"

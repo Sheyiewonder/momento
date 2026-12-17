@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -8,6 +8,7 @@ import {
   Camera,
   Check,
   Copy,
+  Download,
   Gift,
   Heart,
   ImagePlus,
@@ -22,7 +23,15 @@ import {
   X,
 } from "lucide-react";
 
+import { toPng } from "html-to-image";
+import { jsPDF } from "jspdf";
+import JSZip from "jszip";
+
 import api, { getApiError } from "@/lib/api";
+import { useNotification } from "@/components/providers/notification-provider";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
+
+import WishExportCard from "@/components/dashboard/wish-export-card";
 
 type Occasion = {
   id: string;
@@ -41,13 +50,18 @@ type OccasionPhoto = {
   image_url: string;
 };
 
+type WishPhoto = {
+  id: string;
+  image_url: string;
+};
+
 type Wish = {
   id: string;
   sender_name: string;
   message: string;
   occasion_title: string;
   created_at: string;
-  photos: string[];
+  photos: WishPhoto[];
 };
 
 type DashboardData = {
@@ -193,6 +207,7 @@ export default function DashboardPage() {
   const [creating, setCreating] = useState(false);
   const [copied, setCopied] = useState("");
   const [deleting, setDeleting] = useState("");
+  const [occasionToDelete, setOccasionToDelete] = useState<Occasion | null>(null);
 
   const [editingOccasion, setEditingOccasion] = useState<Occasion | null>(null);
   const [editLoading, setEditLoading] = useState(false);
@@ -219,6 +234,25 @@ export default function DashboardPage() {
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [selectedWishOccasion, setSelectedWishOccasion] =
+    useState<Occasion | null>(null);
+
+  const [occasionWishes, setOccasionWishes] = useState<Wish[]>([]);
+  const [loadingOccasionWishes, setLoadingOccasionWishes] = useState(false);
+  const [wishModalError, setWishModalError] = useState("");
+  const [downloadingPhoto, setDownloadingPhoto] = useState("");
+
+  const [activeWish, setActiveWish] = useState<Wish | null>(null);
+  const [selectedWishIds, setSelectedWishIds] = useState<string[]>([]);
+  const [exporting, setExporting] = useState(false);
+
+  const wishCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  const { showSuccess, showError } = useNotification();
+
+  const [photoToRemove, setPhotoToRemove] =
+    useState<OccasionPhoto | null>(null);
 
   // Create preview URLs when the selected files change, then revoke them
   // when the selection changes or the component unmounts.
@@ -264,6 +298,28 @@ export default function DashboardPage() {
     };
   }, [mobileMenuOpen]);
 
+  useEffect(() => {
+    if (!selectedWishOccasion) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !downloadingPhoto) {
+        setSelectedWishOccasion(null);
+        setOccasionWishes([]);
+        setWishModalError("");
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selectedWishOccasion, downloadingPhoto]);
+
   const closeMobileMenu = () => setMobileMenuOpen(false);
 
   const loadDashboard = useCallback(async () => {
@@ -286,15 +342,287 @@ export default function DashboardPage() {
 
       setData(response.data);
     } catch (err) {
-      setError(getApiError(err));
+      showError(getApiError(err), "Unable to load dashboard");
     } finally {
       setLoading(false);
     }
-  }, [router]);
+  }, [router, showError]);
 
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard]);
+
+  const openOccasionWishes = async (occasion: Occasion) => {
+    const token = sessionStorage.getItem("momento_access_token");
+
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+
+    try {
+      setSelectedWishOccasion(occasion);
+      setOccasionWishes([]);
+      setSelectedWishIds([]);
+      setActiveWish(null);
+      setWishModalError("");
+      setLoadingOccasionWishes(true);
+
+      const response = await api.get(
+        `/dashboard/occasions/${occasion.id}/wishes`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      setOccasionWishes(response.data.wishes || []);
+    } catch (err) {
+      setWishModalError(getApiError(err));
+    } finally {
+      setLoadingOccasionWishes(false);
+    }
+  };
+
+  const closeOccasionWishes = () => {
+    if (downloadingPhoto || exporting || activeWish) return;
+
+    setSelectedWishOccasion(null);
+    setOccasionWishes([]);
+    setSelectedWishIds([]);
+    setWishModalError("");
+  };
+  const downloadWishPhoto = async (photo: WishPhoto) => {
+    const token = sessionStorage.getItem("momento_access_token");
+
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+
+    try {
+      setDownloadingPhoto(photo.id);
+
+      const response = await api.get(
+        `/dashboard/wish-photos/${photo.id}/download`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          responseType: "blob",
+        }
+      );
+
+      const contentTypeHeader = response.headers["content-type"];
+
+      const contentType =
+        typeof contentTypeHeader === "string"
+          ? contentTypeHeader
+          : "application/octet-stream";
+
+      const blob = new Blob([response.data], {
+        type: contentType,
+      });
+
+      const downloadUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = downloadUrl;
+      link.download = `momento-wish-${photo.id}`;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.setTimeout(() => {
+        window.URL.revokeObjectURL(downloadUrl);
+      }, 1000);
+
+      showSuccess("Your photo has been downloaded.", "Download complete");
+    } catch (err) {
+      showError(getApiError(err), "Download failed!");
+    } finally {
+      setDownloadingPhoto("");
+    }
+  };
+
+  const toggleWishSelection = (wishId: string) => {
+    setSelectedWishIds((current) =>
+      current.includes(wishId)
+        ? current.filter((id) => id !== wishId)
+        : [...current, wishId]
+    );
+  };
+
+  const toggleSelectAllWishes = () => {
+    if (selectedWishIds.length === occasionWishes.length) {
+      setSelectedWishIds([]);
+    } else {
+      setSelectedWishIds(occasionWishes.map((wish) => wish.id));
+    }
+  };
+
+  const generateWishImage = async (wish: Wish) => {
+    const element = wishCardRefs.current[wish.id];
+
+    if (!element) {
+      throw new Error("Unable to prepare this wish for export.");
+    }
+
+    return toPng(element, {
+      pixelRatio: 2,
+      backgroundColor: "#FFFFFF",
+      cacheBust: true,
+    });
+  };
+
+  const downloadWishAsPng = async (wish: Wish) => {
+    try {
+      setExporting(true);
+
+      const image = await generateWishImage(wish);
+      const link = document.createElement("a");
+
+      link.href = image;
+      link.download = `momento-wish-${wish.sender_name
+        .trim()
+        .replace(/[^a-z0-9]+/gi, "-")
+        .toLowerCase()}.png`;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      showSuccess("Your wish has been saved as an image.", "PNG downloaded");
+    } catch (err) {
+      showError(
+        err instanceof Error ? err.message : "Unable to generate the image.",
+        "Export failed"
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const downloadWishAsPdf = async (wish: Wish) => {
+    try {
+      setExporting(true);
+
+      const image = await generateWishImage(wish);
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "px",
+        format: [600, 800],
+      });
+
+      pdf.addImage(image, "PNG", 0, 0, 600, 800);
+      pdf.save(`momento-wish-${wish.id}.pdf`);
+
+      showSuccess("Your wish has been saved as a PDF.", "PDF downloaded");
+    } catch (err) {
+      showError(
+        err instanceof Error ? err.message : "Unable to generate the PDF.",
+        "Export failed"
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const downloadSelectedAsPngs = async () => {
+    const selected = occasionWishes.filter((wish) =>
+      selectedWishIds.includes(wish.id)
+    );
+
+    if (!selected.length) return;
+
+    try {
+      setExporting(true);
+
+      const zip = new JSZip();
+
+      for (const wish of selected) {
+        const image = await generateWishImage(wish);
+        const response = await fetch(image);
+        const blob = await response.blob();
+
+        const filename = `${wish.sender_name
+          .trim()
+          .replace(/[^a-z0-9]+/gi, "-")
+          .toLowerCase()}-${wish.id}.png`;
+
+        zip.file(filename, blob);
+      }
+
+      const zipBlob = await zip.generateAsync({ type: "blob" });
+      const url = URL.createObjectURL(zipBlob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = "momento-selected-wishes.zip";
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      showSuccess(
+        `${selected.length} wish images have been downloaded.`,
+        "Images exported"
+      );
+    } catch (err) {
+      showError(
+        err instanceof Error ? err.message : "Unable to export selected wishes.",
+        "Export failed"
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const downloadSelectedAsPdf = async () => {
+    const selected = occasionWishes.filter((wish) =>
+      selectedWishIds.includes(wish.id)
+    );
+
+    if (!selected.length) return;
+
+    try {
+      setExporting(true);
+
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "px",
+        format: [600, 800],
+      });
+
+      for (let index = 0; index < selected.length; index++) {
+        const image = await generateWishImage(selected[index]);
+
+        if (index > 0) {
+          pdf.addPage([600, 800], "portrait");
+        }
+
+        pdf.addImage(image, "PNG", 0, 0, 600, 800);
+      }
+
+      pdf.save("momento-selected-wishes.pdf");
+
+      showSuccess(
+        `${selected.length} wishes have been added to your PDF.`,
+        "PDF exported"
+      );
+    } catch (err) {
+      showError(
+        err instanceof Error ? err.message : "Unable to export selected wishes.",
+        "Export failed"
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const resetForm = () => {
     setTitle("");
@@ -311,17 +639,17 @@ export default function DashboardPage() {
     const selected = Array.from(files);
 
     if (selected.length > 7) {
-      setError("You can select a maximum of 7 photos.");
+      showError("You can select a maximum of 7 photos.");
       return;
     }
 
     if (selected.some((file) => !file.type.startsWith("image/"))) {
-      setError("Please select image files only.");
+      showError("Please select image files only.");
       return;
     }
 
     if (selected.some((file) => file.size > 8 * 1024 * 1024)) {
-      setError("Each photo must be 8 MB or smaller.");
+      showError("Each photo must be 8 MB or smaller.");
       return;
     }
 
@@ -374,7 +702,7 @@ export default function DashboardPage() {
       setNewEditPhotos([]);
     } catch (err) {
       setEditingOccasion(null);
-      setError(getApiError(err));
+      showError(getApiError(err), "Unable to open celebration");
     } finally {
       setEditLoading(false);
     }
@@ -392,7 +720,7 @@ export default function DashboardPage() {
     const currentTotal = remainingExisting + newEditPhotos.length;
 
     if (currentTotal + selected.length > 7) {
-      setError(
+      showError(
         `You can only have 7 photos. You currently have ${currentTotal} photos.`
       );
       return;
@@ -405,12 +733,12 @@ export default function DashboardPage() {
     ];
 
     if (selected.some((file) => !allowedTypes.includes(file.type))) {
-      setError("Only JPEG, PNG and WebP images are allowed.");
+      showError("Only JPEG, PNG and WebP images are allowed.");
       return;
     }
 
     if (selected.some((file) => file.size > 8 * 1024 * 1024)) {
-      setError("Each photo must be 8 MB or smaller.");
+      showError("Each photo must be 8 MB or smaller.");
       return;
     }
 
@@ -426,6 +754,18 @@ export default function DashboardPage() {
     setRemovedPhotoIds([]);
     setNewEditPhotos([]);
     setError("");
+  };
+
+  const confirmRemovePhoto = () => {
+    if (!photoToRemove) return;
+
+    setRemovedPhotoIds((current) =>
+      current.includes(photoToRemove.id)
+        ? current
+        : [...current, photoToRemove.id]
+    );
+
+    setPhotoToRemove(null);
   };
 
   const saveOccasionChanges = async (
@@ -491,9 +831,14 @@ export default function DashboardPage() {
       setRemovedPhotoIds([]);
       setNewEditPhotos([]);
 
+      showSuccess(
+        "Your celebration has been updated successfully.",
+        "Changes saved"
+      );
+
       await loadDashboard();
     } catch (err) {
-      setError(getApiError(err));
+      showError(getApiError(err), "Unable to save changes");
     } finally {
       setSavingEdit(false);
     }
@@ -547,9 +892,15 @@ export default function DashboardPage() {
 
       setShowCreate(false);
       resetForm();
+
+      showSuccess(
+        "Your special moment is ready. Share your link with friends and family!",
+        "Celebration created"
+      );
+
       await loadDashboard();
     } catch (err) {
-      setError(getApiError(err));
+      showError(getApiError(err), "Unable to create celebration");
     } finally {
       setCreating(false);
     }
@@ -560,31 +911,59 @@ export default function DashboardPage() {
 
     try {
       await navigator.clipboard.writeText(url);
+
       setCopied(id);
+
+      showSuccess(
+        "Your celebration link has been copied to the clipboard.",
+        "Link copied"
+      );
+
       window.setTimeout(() => setCopied(""), 2000);
     } catch {
-      setError("Unable to copy the link. Please copy it from the address bar.");
+      showError(
+        "Unable to copy the link. Please try again.",
+        "Copy failed"
+      );
     }
   };
 
-  const deleteOccasion = async (id: string) => {
-    if (!window.confirm("Delete this celebration and all its wishes?")) return;
+  
+  const deleteOccasion = async () => {
+    if (!occasionToDelete) return;
 
     const token = sessionStorage.getItem("momento_access_token");
-    if (!token) return router.replace("/login");
+
+    if (!token) {
+      setOccasionToDelete(null);
+      router.replace("/login");
+      return;
+    }
 
     try {
-      setDeleting(id);
-      await api.delete(`/occasions/${id}`, {
-        headers: { Authorization: `Bearer ${token}` },
+      setDeleting(occasionToDelete.id);
+
+      await api.delete(`/occasions/${occasionToDelete.id}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
       });
+
+      setOccasionToDelete(null);
+
+      showSuccess(
+        "Your celebration and its associated wishes have been deleted.",
+        "Celebration deleted"
+      );
+
       await loadDashboard();
     } catch (err) {
-      setError(getApiError(err));
+      showError(getApiError(err), "Unable to delete celebration");
     } finally {
       setDeleting("");
     }
   };
+
 
   const logout = () => {
     sessionStorage.removeItem("momento_access_token");
@@ -603,8 +982,30 @@ export default function DashboardPage() {
     );
   }
 
+  const renderWishExportCard = (wish: Wish) => (
+    <div
+      key={wish.id}
+      className="fixed left-[-10000px] top-0"
+      aria-hidden="true"
+    >
+      <div
+        ref={(element) => {
+          wishCardRefs.current[wish.id] = element;
+        }}
+      >
+        <WishExportCard
+          senderName={wish.sender_name}
+          occasionTitle={wish.occasion_title}
+          message={wish.message}
+          date={formatDate(wish.created_at)}
+        />
+      </div>
+    </div>
+  );
+
   return (
     <main className="min-h-screen bg-[#FAFAFA] text-charcoal">
+      {occasionWishes.map(renderWishExportCard)}
       <header className="sticky top-0 z-30 border-b border-[#E8EAEC] bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between px-5 sm:px-8 lg:px-12">
           <Link
@@ -810,15 +1211,6 @@ export default function DashboardPage() {
           </button>
         </section>
 
-        {error && (
-          <div className="mb-6 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            <p>{error}</p>
-            <button onClick={() => setError("")} aria-label="Dismiss error">
-              <X size={17} />
-            </button>
-          </div>
-        )}
-
         <section className="mb-10 grid grid-cols-1 gap-4 sm:grid-cols-3">
           {[
             {
@@ -902,7 +1294,7 @@ export default function DashboardPage() {
                         <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate">
                           {occasion.occasion_type}
                         </p>
-                        <h3 className="whitespace-pre-wrap break-words mt-1 truncate font-display text-2xl">
+                        <h3 className="mt-1 whitespace-pre-wrap break-words font-display text-2xl">
                           {occasion.title}
                         </h3>
                         <p className="mt-1 text-xs text-slate">
@@ -919,33 +1311,45 @@ export default function DashboardPage() {
                           <Pencil size={17} />
                         </button>
 
-                        <button
-                          onClick={() => deleteOccasion(occasion.id)}
-                          disabled={deleting === occasion.id}
-                          className="rounded-lg p-2 text-slate transition hover:bg-red-50 hover:text-red-600"
+                       <button
+                          type="button"
+                          onClick={() => setOccasionToDelete(occasion)}
+                          disabled={!!deleting}
+                          className="rounded-lg p-2 text-slate transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
                           aria-label="Delete occasion"
                           title="Delete celebration"
                         >
-                          {deleting === occasion.id ? (
-                            <LoaderCircle size={17} className="animate-spin" />
-                          ) : (
-                            <Trash2 size={17} />
-                          )}
+                          <Trash2 size={17} />
+
                         </button>
                       </div>
                     </div>
 
                     <div className="mt-5 flex items-center justify-between border-t border-[#EEF0F1] pt-4">
-                      <span className="flex items-center gap-2 text-xs text-slate">
-                        <MessageCircle size={15} />
-                        {occasion.wish_count} wishes
+                    <button
+                      type="button"
+                      onClick={() => openOccasionWishes(occasion)}
+                      className="group inline-flex items-center gap-2 text-xs font-medium text-slate transition hover:text-charcoal"
+                      aria-label={`View ${occasion.wish_count} wishes for ${occasion.title}`}
+                    >
+                      <MessageCircle size={15} />
+
+                      <span className="underline decoration-[#D9DDE1] underline-offset-4 transition group-hover:decoration-charcoal">
+                        {occasion.wish_count}{" "}
+                        {occasion.wish_count === 1 ? "wish received" : "wishes received"}
                       </span>
+
+                      <ArrowUpRight
+                        size={13}
+                        className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                      />
+                    </button>
                       <Link
                         href={occasion.share_url}
                         target="_blank"
                         className="inline-flex items-center gap-1 text-xs font-semibold text-graphite hover:underline"
                       >
-                        View page <ArrowUpRight size={14} />
+                        preview page <ArrowUpRight size={14} />
                       </Link>
                     </div>
 
@@ -1006,14 +1410,33 @@ export default function DashboardPage() {
                     {wish.message}
                   </p>
                   {wish.photos.length > 0 && (
-                    <div className="mt-4 flex gap-2 overflow-x-auto">
-                      {wish.photos.slice(0, 7).map((photo) => (
-                        <img
-                          key={photo}
-                          src={photo}
-                          alt="Shared memory"
-                          className="h-20 w-20 shrink-0 rounded-xl object-cover"
-                        />
+                    <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
+                      {wish.photos.map((photo) => (
+                        <div
+                          key={photo.id}
+                          className="group relative h-24 w-24 shrink-0 overflow-hidden rounded-xl"
+                        >
+                          <img
+                            src={photo.image_url}
+                            alt={`Photo shared by ${wish.sender_name}`}
+                            className="h-full w-full object-cover"
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() => downloadWishPhoto(photo)}
+                            disabled={downloadingPhoto === photo.id}
+                            aria-label="Download shared photo"
+                            title="Download photo"
+                            className="absolute bottom-1.5 right-1.5 flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-charcoal shadow-md transition hover:bg-white disabled:opacity-60"
+                          >
+                            {downloadingPhoto === photo.id ? (
+                              <LoaderCircle size={15} className="animate-spin" />
+                            ) : (
+                              <Download size={15} />
+                            )}
+                          </button>
+                        </div>
                       ))}
                     </div>
                   )}
@@ -1027,6 +1450,226 @@ export default function DashboardPage() {
         </section>
       </div>
 
+      {/* Occasion wishes popup */}
+      {selectedWishOccasion && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-charcoal/50 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closeOccasionWishes();
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="occasion-wishes-title"
+            className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+          >
+            {/* Popup header */}
+            <div className="flex shrink-0 items-start justify-between border-b border-[#E8EAEC] px-6 py-5 sm:px-8">
+              <div className="min-w-0 pr-4">
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate">
+                  Messages from your people
+                </p>
+
+                <h2
+                  id="occasion-wishes-title"
+                  className="mt-2 break-words font-display text-2xl sm:text-3xl"
+                >
+                  {selectedWishOccasion.title}
+                </h2>
+
+                <p className="mt-2 text-xs text-slate">
+                  {selectedWishOccasion.wish_count}{" "}
+                  {selectedWishOccasion.wish_count === 1
+                    ? "wish received"
+                    : "wishes received"}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={closeOccasionWishes}
+                disabled={!!downloadingPhoto}
+                aria-label="Close wishes"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E8EAEC] text-charcoal transition hover:bg-platinum disabled:opacity-50"
+              >
+                <X size={19} />
+              </button>
+            </div>
+
+            {/* Scrollable popup content */}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-8 sm:py-7">
+              {wishModalError && (
+                <div className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                  <p>{wishModalError}</p>
+
+                  <button
+                    type="button"
+                    onClick={() => setWishModalError("")}
+                    aria-label="Dismiss error"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              )}
+
+              {loadingOccasionWishes ? (
+                <div className="flex flex-col items-center justify-center py-20 text-center">
+                  <LoaderCircle
+                    size={27}
+                    className="animate-spin text-sterling"
+                  />
+
+                  <p className="mt-4 text-sm text-slate">
+                    Gathering your wishes...
+                  </p>
+                </div>
+              ) : occasionWishes.length === 0 ? (
+                <div className="py-16 text-center">
+                  <Heart
+                    size={30}
+                    className="mx-auto mb-4 text-sterling"
+                    strokeWidth={1.4}
+                  />
+
+                  <h3 className="font-display text-2xl">
+                    No wishes just yet.
+                  </h3>
+
+                  <p className="mt-2 text-sm leading-6 text-slate">
+                    When someone sends a wish for this celebration, it will appear
+                    here.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-5">
+                  {/* Selection toolbar */}
+                  <div className="sticky top-0 z-10 rounded-2xl border border-[#E8EAEC] bg-white/95 p-4 shadow-sm backdrop-blur">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-graphite">
+                        <input
+                          type="checkbox"
+                          checked={
+                            occasionWishes.length > 0 &&
+                            selectedWishIds.length === occasionWishes.length
+                          }
+                          onChange={toggleSelectAllWishes}
+                          className="h-4 w-4 accent-charcoal"
+                        />
+                        Select all
+                      </label>
+
+                      <span className="text-xs text-slate">
+                        {selectedWishIds.length} selected
+                      </span>
+                    </div>
+
+                    {selectedWishIds.length > 0 && (
+                      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                        <button
+                          type="button"
+                          onClick={downloadSelectedAsPngs}
+                          disabled={exporting}
+                          className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-charcoal px-3 text-xs font-semibold text-white transition hover:bg-graphite disabled:opacity-50"
+                        >
+                          {exporting ? (
+                            <LoaderCircle size={15} className="animate-spin" />
+                          ) : (
+                            <Download size={15} />
+                          )}
+                          Download PNGs (ZIP)
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={downloadSelectedAsPdf}
+                          disabled={exporting}
+                          className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-[#DDE0E3] px-3 text-xs font-semibold text-charcoal transition hover:bg-platinum disabled:opacity-50"
+                        >
+                          <Download size={15} />
+                          Download PDF
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {occasionWishes.map((wish) => (
+                    <article
+                      key={wish.id}
+                      onClick={() => setActiveWish(wish)}
+                      className="cursor-pointer rounded-2xl border border-[#E8EAEC] bg-[#FDFDFD] p-5 transition duration-200 hover:-translate-y-0.5 hover:border-[#C9CDD1] hover:shadow-md sm:p-6"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <input
+                            type="checkbox"
+                            checked={selectedWishIds.includes(wish.id)}
+                            onClick={(event) => event.stopPropagation()}
+                            onChange={() => toggleWishSelection(wish.id)}
+                            aria-label={`Select wish from ${wish.sender_name}`}
+                            className="h-4 w-4 shrink-0 accent-charcoal"
+                          />
+
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-platinum text-graphite">
+                            <Heart size={17} strokeWidth={1.6} />
+                          </div>
+
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-charcoal">
+                              {wish.sender_name}
+                            </p>
+                            <p className="mt-1 text-[11px] text-slate">
+                              {formatDate(wish.created_at)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <ArrowUpRight size={17} className="shrink-0 text-sterling" />
+                      </div>
+
+                      <p className="mt-5 line-clamp-4 whitespace-pre-wrap break-words text-sm leading-7 text-graphite">
+                        {wish.message}
+                      </p>
+
+                      {wish.photos.length > 0 && (
+                        <div className="mt-4 flex items-center gap-2 text-xs text-slate">
+                          <Camera size={14} />
+                          {wish.photos.length} shared{" "}
+                          {wish.photos.length === 1 ? "photo" : "photos"}
+                        </div>
+                      )}
+
+                      <div className="mt-4 flex items-center justify-between border-t border-[#EEF0F1] pt-4">
+                        <span className="text-[11px] text-slate">
+                          Click to read the full wish
+                        </span>
+
+                        <span className="text-xs font-semibold text-graphite">
+                          View wish
+                        </span>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Popup footer */}
+            <div className="shrink-0 border-t border-[#E8EAEC] bg-white px-6 py-4 sm:px-8">
+              <button
+                type="button"
+                onClick={closeOccasionWishes}
+                disabled={!!downloadingPhoto}
+                className="h-11 w-full rounded-xl border border-[#DDE0E3] text-sm font-semibold text-charcoal transition hover:bg-platinum disabled:opacity-50"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {editingOccasion && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-charcoal/50 p-0 backdrop-blur-sm sm:items-center sm:p-5">
@@ -1164,12 +1807,7 @@ export default function DashboardPage() {
 
                             <button
                               type="button"
-                              onClick={() =>
-                                setRemovedPhotoIds((current) => [
-                                  ...current,
-                                  photo.id,
-                                ])
-                              }
+                              onClick={() => setPhotoToRemove(photo)}
                               className="absolute right-1 top-1 rounded-full bg-charcoal/80 p-1.5 text-white transition hover:bg-red-600"
                               aria-label="Remove existing photo"
                             >
@@ -1419,6 +2057,36 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!occasionToDelete}
+        title="Delete celebration?"
+        description={
+          occasionToDelete
+            ? `Are you sure you want to delete "${occasionToDelete.title}"? This will also permanently delete all associated wishes and photos. This action cannot be undone.`
+            : ""
+        }
+        confirmLabel="Delete celebration"
+        cancelLabel="Keep celebration"
+        loading={!!deleting}
+        onConfirm={deleteOccasion}
+        onCancel={() => {
+          if (!deleting) {
+            setOccasionToDelete(null);
+          }
+        }}
+      />
+
+      <ConfirmDialog
+        open={!!photoToRemove}
+        title="Remove this photo?"
+        description="Are you sure you want to remove this photo from your celebration? The change will be applied when you save your occasion."
+        confirmLabel="Remove photo"
+        cancelLabel="Keep photo"
+        onConfirm={confirmRemovePhoto}
+        onCancel={() => setPhotoToRemove(null)}
+      />
+
     </main>
   );
 }

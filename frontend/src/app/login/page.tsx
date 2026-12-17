@@ -1,14 +1,15 @@
-
 "use client";
 
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CircleAlert, LoaderCircle, LogIn } from "lucide-react";
+import { LoaderCircle, LogIn } from "lucide-react";
 
 import AuthShell from "@/components/auth/auth-shell";
 import AuthField from "@/components/auth/auth-field";
 import api, { getApiError } from "@/lib/api";
+
+import { useNotification } from "@/components/providers/notification-provider";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,11 +17,12 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
+  const {showError} = useNotification();
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault();
-    setError("");
     setSubmitting(true);
 
     try {
@@ -28,22 +30,17 @@ export default function LoginPage() {
         email: email.trim().toLowerCase(),
         password,
       });
+      sessionStorage.setItem("momento_access_token", response.data.access_token);
+      sessionStorage.setItem("momento_username", response.data.username);
 
-      // The current backend returns a bearer token rather than
-      // setting an HttpOnly cookie. This is a temporary MVP approach.
-      sessionStorage.setItem(
-        "momento_access_token",
-        response.data.access_token
-      );
-
-      sessionStorage.setItem(
-        "momento_username",
-        response.data.username
+      // Tell the global provider to start monitoring the new session.
+      window.dispatchEvent(
+        new Event("momento:session-updated")
       );
 
       router.push("/dashboard");
     } catch (err) {
-      setError(getApiError(err));
+      showError(getApiError(err), "Sign in failed");
     } finally {
       setSubmitting(false);
     }
@@ -97,13 +94,6 @@ export default function LoginPage() {
             </Link>
           </div>
         </div>
-
-        {error && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
-            <CircleAlert size={17} className="mt-0.5 shrink-0" />
-            <p>{error}</p>
-          </div>
-        )}
 
         <button
           type="submit"

@@ -1,6 +1,7 @@
-
 import type { Metadata } from "next";
 import "./globals.css";
+
+import NotificationProvider from "@/components/providers/notification-provider";
 
 export const metadata: Metadata = {
   title: {
@@ -19,7 +20,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <NotificationProvider>
+          {children}
+        </NotificationProvider>
+      </body>
     </html>
   );
 }
