@@ -1,5 +1,7 @@
+
 type WishExportCardProps = {
   senderName: string;
+  celebrantName: string;
   occasionTitle: string;
   message: string;
   date: string;
@@ -7,6 +9,7 @@ type WishExportCardProps = {
 
 export default function WishExportCard({
   senderName,
+  celebrantName,
   occasionTitle,
   message,
   date,
@@ -16,6 +19,7 @@ export default function WishExportCard({
       style={{
         width: "600px",
         minHeight: "800px",
+        height: "auto",
         padding: "58px",
         background: "#FFFFFF",
         color: "#343A40",
@@ -26,6 +30,7 @@ export default function WishExportCard({
         border: "1px solid #E8EAEC",
       }}
     >
+      {/* Brand header */}
       <div
         style={{
           display: "flex",
@@ -58,6 +63,7 @@ export default function WishExportCard({
         </span>
       </div>
 
+      {/* Occasion */}
       <div style={{ marginTop: "70px" }}>
         <p
           style={{
@@ -68,7 +74,7 @@ export default function WishExportCard({
             marginBottom: "18px",
           }}
         >
-          A wish for
+          {celebrantName}'s
         </p>
 
         <h2
@@ -78,12 +84,15 @@ export default function WishExportCard({
             fontWeight: 600,
             color: "#343A40",
             margin: 0,
+            overflowWrap: "anywhere",
+            whiteSpace: "pre-wrap",
           }}
         >
           {occasionTitle}
         </h2>
       </div>
 
+      {/* Wish message */}
       <div
         style={{
           marginTop: "48px",
@@ -91,7 +100,6 @@ export default function WishExportCard({
           background: "#F8F9FA",
           borderRadius: "18px",
           border: "1px solid #E8EAEC",
-          flex: 1,
         }}
       >
         <p
@@ -108,8 +116,9 @@ export default function WishExportCard({
         </p>
       </div>
 
+      {/* Sender details */}
       <div style={{ marginTop: "35px" }}>
-        <p
+        {/* <p
           style={{
             fontSize: "11px",
             color: "#AEB4BC",
@@ -119,7 +128,7 @@ export default function WishExportCard({
           }}
         >
           With love,
-        </p>
+        </p> */}
 
         <p
           style={{
@@ -127,6 +136,7 @@ export default function WishExportCard({
             fontWeight: 600,
             color: "#343A40",
             margin: 0,
+            overflowWrap: "anywhere",
           }}
         >
           {senderName}
@@ -143,6 +153,7 @@ export default function WishExportCard({
         </p>
       </div>
 
+      {/* Footer */}
       <div
         style={{
           marginTop: "40px",
