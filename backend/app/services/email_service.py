@@ -1,25 +1,58 @@
-
 import httpx
 
 from app.core.config import settings
 
 
-async def send_email(to: str, subject: str, html: str):
-    async with httpx.AsyncClient(timeout=20) as client:
-        response = await client.post(
-            f"{settings.MAILER_URL}/send",
-            headers={
-                "x-mailer-api-key": settings.MAILER_API_KEY
-            },
-            json={
-                "to": to,
-                "subject": subject,
-                "html": html,
-            },
-        )
+BREVO_API_URL = "https://api.brevo.com/v3/smtp/email"
 
-        response.raise_for_status()
-        return response.json()
+
+async def send_email(to: str, subject: str, html: str):
+    payload = {
+        "sender": {
+            "name": settings.BREVO_SENDER_NAME,
+            "email": settings.BREVO_SENDER_EMAIL,
+        },
+        "to": [
+            {
+                "email": to,
+            }
+        ],
+        "subject": subject,
+        "htmlContent": html,
+    }
+
+    headers = {
+        "accept": "application/json",
+        "api-key": settings.BREVO_API_KEY,
+        "content-type": "application/json",
+    }
+
+    async with httpx.AsyncClient(timeout=30) as client:
+        try:
+            response = await client.post(
+                BREVO_API_URL,
+                headers=headers,
+                json=payload,
+            )
+
+            response.raise_for_status()
+
+            return response.json()
+
+        except httpx.HTTPStatusError as exc:
+            print(
+                "Brevo API rejected email:",
+                exc.response.status_code,
+                exc.response.text,
+            )
+            raise
+
+        except httpx.RequestError as exc:
+            print(
+                "Could not connect to Brevo:",
+                str(exc),
+            )
+            raise
 
 
 async def send_verification_email(email: str, token: str):
@@ -81,4 +114,3 @@ async def send_password_reset_email(email: str, token: str):
         subject="Reset your Momento password",
         html=html,
     )
-

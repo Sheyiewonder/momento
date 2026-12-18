@@ -12,8 +12,9 @@ class Settings(BaseSettings):
 
     FRONTEND_URL: str = "http://localhost:3000"
 
-    MAILER_URL: str = "http://localhost:5000"
-    MAILER_API_KEY: str
+    BREVO_API_KEY: str
+    BREVO_SENDER_NAME: str = "Momento"
+    BREVO_SENDER_EMAIL: str
 
     CLOUDINARY_CLOUD_NAME: str = ""
     CLOUDINARY_API_KEY: str = ""

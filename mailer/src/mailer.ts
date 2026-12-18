@@ -1,4 +1,3 @@
-
 import { BrevoClient } from "@getbrevo/brevo";
 import dotenv from "dotenv";
 
